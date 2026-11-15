@@ -46,6 +46,43 @@ class ItemsProvider extends ChangeNotifier {
   String get activeCategory => _activeCategory;
   String get searchQuery => _searchQuery;
 
+  // Compatibility aliases
+  String? get typeFilter => _activeType == 'all' ? null : _activeType;
+  String? get categoryFilter => _activeCategory == 'all' ? null : _activeCategory;
+  void setTypeFilter(String? type) => setActiveType(type ?? 'all');
+  void setCategoryFilter(String? category) => setActiveCategory(category ?? 'all');
+  void setSearchQuery(String query) => onSearchChanged(query);
+
+  Future<ItemModel?> reportFound({
+    required String title,
+    required String category,
+    required String description,
+    required String area,
+    required DateTime dateTime,
+    required List<String> hiddenFields,
+  }) => postFoundItem(
+        title: title,
+        category: category,
+        description: description,
+        area: area,
+        dateTime: dateTime,
+        hiddenFields: hiddenFields,
+      );
+
+  Future<ItemModel?> reportLost({
+    required String title,
+    required String category,
+    required String description,
+    required String area,
+    required DateTime dateTime,
+  }) => postLostItem(
+        title: title,
+        category: category,
+        description: description,
+        area: area,
+        dateTime: dateTime,
+      );
+
   ItemsProvider(this._repository) {
     loadItems();
     loadMyItems();

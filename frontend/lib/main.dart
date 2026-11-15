@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 import 'data/repositories/app_repository.dart';
@@ -65,11 +66,62 @@ class UnlostApp extends StatelessWidget {
     final themeProvider = context.watch<ThemeProvider>();
 
     return MaterialApp(
-      title: 'Unlost',
+      title: 'UnLost',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeProvider.themeMode,
+      builder: (context, child) {
+        if (child == null) return const SizedBox.shrink();
+
+        final mediaQuery = MediaQuery.of(context);
+        final screenWidth = mediaQuery.size.width;
+        final isWide = screenWidth > 430.0;
+        final isDark = themeProvider.isDarkMode;
+
+        // On real phones (width <= 430), no frame, no outer margin, no rounded corners.
+        // On wider screens (width > 430), cap at 430px, center with soft shadow,
+        // and override MediaQuery size.width to min(window width, 430).
+        final constrainedWidth = screenWidth > 430.0 ? 430.0 : screenWidth;
+        final modifiedMediaQuery = mediaQuery.copyWith(
+          size: Size(constrainedWidth, mediaQuery.size.height),
+        );
+
+        final framedContent = MediaQuery(
+          data: modifiedMediaQuery,
+          child: child,
+        );
+
+        if (!isWide) {
+          return framedContent;
+        }
+
+        return Container(
+          color: isDark ? AppColors.navyDeep : AppColors.cream,
+          child: Center(
+            child: Container(
+              key: const Key('global_app_phone_frame'),
+              constraints: const BoxConstraints(maxWidth: 430.0),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28.0),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.12),
+                    blurRadius: 36,
+                    spreadRadius: 2,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28.0),
+                clipBehavior: Clip.antiAlias,
+                child: framedContent,
+              ),
+            ),
+          ),
+        );
+      },
       home: const SplashGateScreen(),
     );
   }

@@ -7,14 +7,15 @@
 import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 
 /// Colours the beam passes through, head to tail.
-/// Emerald Ink (tail) -> Emerald -> Coral Ember (accent) -> Champagne (head)
+/// Navy-Raised -> Hot Pink -> Navy -> Cream
 const List<Color> kBeamColors = [
-  Color(0xFF0B3D2E), // deep emerald ink (tail)
-  Color(0xFF2ECC8F), // emerald
-  Color(0xFFF2765A), // coral ember (action accent)
-  Color(0xFFF1E1BC), // champagne (head)
+  AppColors.navyRaised,
+  AppColors.hotPink,
+  AppColors.navy,
+  AppColors.creamRow,
 ];
 
 class BorderBeam extends StatefulWidget {
@@ -58,161 +59,171 @@ class BorderBeam extends StatefulWidget {
 
 class _BorderBeamState extends State<BorderBeam>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: widget.duration);
+  AnimationController? _controller;
 
-  bool _reduceMotion = false;
-
-  void _sync() {
-    final run = widget.animate && !_reduceMotion;
-    if (run && !_c.isAnimating) {
-      _c.repeat();
-    } else if (!run && _c.isAnimating) {
-      _c.stop();
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) {
+      _controller = AnimationController(vsync: this, duration: widget.duration)
+        ..repeat();
     }
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(covariant BorderBeam old) {
-    super.didUpdateWidget(old);
-    _sync();
+  void didUpdateWidget(covariant BorderBeam oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.animate && _controller == null) {
+      _controller = AnimationController(vsync: this, duration: widget.duration)
+        ..repeat();
+    } else if (!widget.animate && _controller != null) {
+      _controller!.dispose();
+      _controller = null;
+    }
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final showBeam = widget.animate && !_reduceMotion;
-    return RepaintBoundary(
-      child: CustomPaint(
-        painter: _BeamPainter(
-          progress: _c,
-          radius: widget.radius,
-          stroke: widget.strokeWidth,
-          fraction: widget.beamFraction,
-          colors: widget.colors,
-          base: widget.baseBorder,
-          fill: widget.fill,
-          showBeam: showBeam,
-        ),
-        child: widget.child,
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+
+    final childWithFill = DecoratedBox(
+      decoration: BoxDecoration(
+        color: widget.fill,
+        borderRadius: BorderRadius.circular(widget.radius),
       ),
+      child: widget.child,
+    );
+
+    if (reduceMotion || !widget.animate || _controller == null) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.radius),
+          border: Border.all(
+            color: widget.baseBorder,
+            width: widget.strokeWidth,
+          ),
+        ),
+        child: childWithFill,
+      );
+    }
+
+    return CustomPaint(
+      foregroundPainter: _BorderBeamPainter(
+        animation: _controller!,
+        radius: widget.radius,
+        strokeWidth: widget.strokeWidth,
+        beamFraction: widget.beamFraction,
+        colors: widget.colors,
+        baseBorder: widget.baseBorder,
+      ),
+      child: childWithFill,
     );
   }
 }
 
-class _BeamPainter extends CustomPainter {
-  final Animation<double> progress;
-  final double radius, stroke, fraction;
+class _BorderBeamPainter extends CustomPainter {
+  final Animation<double> animation;
+  final double radius;
+  final double strokeWidth;
+  final double beamFraction;
   final List<Color> colors;
-  final Color base, fill;
-  final bool showBeam;
+  final Color baseBorder;
 
-  _BeamPainter({
-    required this.progress,
+  _BorderBeamPainter({
+    required this.animation,
     required this.radius,
-    required this.stroke,
-    required this.fraction,
+    required this.strokeWidth,
+    required this.beamFraction,
     required this.colors,
-    required this.base,
-    required this.fill,
-    required this.showBeam,
-  }) : super(repaint: progress);
-
-  static const int _segments = 26;
+    required this.baseBorder,
+  }) : super(repaint: animation);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = math.min(radius, size.shortestSide / 2);
+    if (size.isEmpty) return;
+
+    final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(r),
+      rect.deflate(strokeWidth / 2),
+      Radius.circular(math.max(0, radius - strokeWidth / 2)),
     );
 
-    // Fill + hairline border.
-    canvas.drawRRect(rrect, Paint()..color = fill);
-    final inset = rrect.deflate(0.5);
-    canvas.drawRRect(
-      inset,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = base,
-    );
-    if (!showBeam) return;
+    // 1. Base hairline
+    final basePaint = Paint()
+      ..color = baseBorder
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawRRect(rrect, basePaint);
 
-    final path = Path()..addRRect(rrect.deflate(stroke / 2));
-    final PathMetric metric = path.computeMetrics().first;
+    // 2. Measure the rounded-rectangle perimeter
+    final path = Path()..addRRect(rrect);
+    final metrics = path.computeMetrics().toList();
+    if (metrics.isEmpty) return;
+    final metric = metrics.first;
     final total = metric.length;
-    final beamLen = total * fraction;
-    final head = progress.value * total;
+    if (total <= 0) return;
 
-    final seg = beamLen / _segments;
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = stroke;
-    final glow = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = stroke * 3
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+    final beamLen = total * beamFraction;
+    final head = (animation.value * total) % total;
+    final tail = head - beamLen;
 
-    for (var i = 0; i < _segments; i++) {
-      // t = 0 at the tail, 1 at the head.
-      final t = (i + 1) / _segments;
-      final start = head - beamLen + i * seg;
-      final end = start + seg * 1.15; // slight overlap hides seams
-      final color = _sample(t);
-      final alpha = math.pow(t, 1.6).toDouble(); // tail fades out
-      line.color = color.withValues(alpha: alpha);
-      _drawWrapped(canvas, metric, total, start, end, line);
-      if (i % 3 == 0) {
-        glow.color = color.withValues(alpha: alpha * 0.45);
-        _drawWrapped(canvas, metric, total, start, end + seg * 2, glow);
-      }
+    // 3. Draw gradient beam in steps
+    final steps = math.max(16, (colors.length - 1) * 8);
+    for (int i = 0; i < steps; i++) {
+      final tStart = i / steps;
+      final tEnd = (i + 1) / steps;
+      final distStart = tail + beamLen * tStart;
+      final distEnd = tail + beamLen * tEnd;
+
+      final seg = _extractSegment(metric, total, distStart, distEnd);
+      if (seg == null) continue;
+
+      final color = _sampleGradient(colors, (tStart + tEnd) / 2);
+      final segPaint = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round;
+      canvas.drawPath(seg, segPaint);
     }
   }
 
-  void _drawWrapped(Canvas canvas, PathMetric m, double total, double a,
-      double b, Paint p) {
-    // Normalise into [0, total) and split when the piece crosses the start.
-    double s = a % total;
-    if (s < 0) s += total;
-    final len = b - a;
-    final e = s + len;
-    if (e <= total) {
-      canvas.drawPath(m.extractPath(s, e), p);
+  Path? _extractSegment(
+    PathMetric metric,
+    double total,
+    double startDist,
+    double endDist,
+  ) {
+    double normStart = startDist % total;
+    double normEnd = endDist % total;
+    if (normStart < 0) normStart += total;
+    if (normEnd < 0) normEnd += total;
+
+    if (normStart < normEnd) {
+      return metric.extractPath(normStart, normEnd);
     } else {
-      canvas.drawPath(m.extractPath(s, total), p);
-      canvas.drawPath(m.extractPath(0, e - total), p);
+      final p = Path();
+      p.addPath(metric.extractPath(normStart, total), Offset.zero);
+      p.addPath(metric.extractPath(0, normEnd), Offset.zero);
+      return p;
     }
   }
 
-  Color _sample(double t) {
-    final pos = t * (colors.length - 1);
-    final i = pos.floor().clamp(0, colors.length - 2);
-    return Color.lerp(colors[i], colors[i + 1], pos - i)!;
+  Color _sampleGradient(List<Color> palette, double t) {
+    final clamped = t.clamp(0.0, 1.0);
+    final scaled = clamped * (palette.length - 1);
+    final index = scaled.floor();
+    final rem = scaled - index;
+    if (index >= palette.length - 1) return palette.last;
+    return Color.lerp(palette[index], palette[index + 1], rem)!;
   }
 
   @override
-  bool shouldRepaint(covariant _BeamPainter o) =>
-      o.radius != radius ||
-      o.stroke != stroke ||
-      o.fraction != fraction ||
-      o.base != base ||
-      o.fill != fill ||
-      o.showBeam != showBeam ||
-      o.colors != colors;
+  bool shouldRepaint(covariant _BorderBeamPainter oldDelegate) => true;
 }

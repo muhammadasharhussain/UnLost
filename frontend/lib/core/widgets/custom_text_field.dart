@@ -1,6 +1,6 @@
 // lib/core/widgets/custom_text_field.dart
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 class CustomTextField extends StatelessWidget {
   final TextEditingController? controller;
@@ -36,7 +36,7 @@ class CustomTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.text;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -45,11 +45,7 @@ class CustomTextField extends StatelessWidget {
         if (labelText != null) ...[
           Text(
             labelText!,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-            ),
+            style: t.smallMuted,
           ),
           const SizedBox(height: 8),
         ],
@@ -63,10 +59,7 @@ class CustomTextField extends StatelessWidget {
           onFieldSubmitted: onSubmitted,
           readOnly: readOnly,
           onTap: onTap,
-          style: TextStyle(
-            fontSize: 15,
-            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-          ),
+          style: t.body,
           decoration: InputDecoration(
             hintText: hintText,
             prefixIcon: prefixIcon,

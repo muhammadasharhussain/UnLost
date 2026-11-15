@@ -1,7 +1,4 @@
 // lib/core/widgets/match_highlight.dart
-// Shows "stored finder answer vs claimant answer" with matched words in
-// cerulean and missing words in neon rose. Used by the finder's claim review
-// and by the admin queue so both read the same way.
 import 'package:flutter/material.dart';
 import '../matching/match_scorer.dart';
 import '../theme/app_colors.dart';
@@ -9,8 +6,6 @@ import '../theme/app_theme.dart';
 
 enum _WordState { plain, matched, missing }
 
-/// Does [token] fuzzy-match any of [pool]? Same rules as the scorer:
-/// numbers must be exact, words allow 1 typo (2 for 8+ characters).
 bool _fuzzyIn(String token, Iterable<String> pool) {
   final isNum = MatchScorer.isNumeric(token);
   for (final m in pool) {
@@ -18,18 +13,15 @@ bool _fuzzyIn(String token, Iterable<String> pool) {
     if (isNum || MatchScorer.isNumeric(m)) continue;
     final maxDist = m.length >= 8 ? 2 : 1;
     if (MatchScorer.levenshtein(m, token) <= maxDist) return true;
-    if (m.length >= 5 && token.length >= 5 && (m.contains(token) || token.contains(m))) {
+    if (m.length >= 5 &&
+        token.length >= 5 &&
+        (m.contains(token) || token.contains(m))) {
       return true;
     }
   }
   return false;
 }
 
-/// One answer, with its words coloured.
-///
-/// [isFinderSide] = true: words are coloured matched (cerulean) or missing
-/// (rose) using the scorer's token lists. false (claimant side): only words
-/// that matched something in the finder's answer are coloured.
 class HighlightedAnswer extends StatelessWidget {
   final String text;
   final List<String> matchedTokens;
@@ -43,7 +35,7 @@ class HighlightedAnswer extends StatelessWidget {
     required this.matchedTokens,
     required this.missingTokens,
     required this.isFinderSide,
-    this.fontSize = 13.5,
+    this.fontSize = 13.0,
   });
 
   _WordState _stateFor(String chunk) {
@@ -62,17 +54,18 @@ class HighlightedAnswer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final cerulean = p.isDark ? AppColors.cerulean : AppColors.ceruleanInk;
-    final rose = p.isDark ? AppColors.rose : AppColors.roseInk;
+    final t = context.text;
+    final matchedColor = p.isDark ? AppColors.hotPink : AppColors.pinkInk;
+    final missingColor = p.isDark ? AppColors.cream : AppColors.navy;
 
     if (text.trim().isEmpty) {
       return Text(
         'No answer',
-        style: TextStyle(fontSize: fontSize, fontStyle: FontStyle.italic, color: p.textFaint),
+        style: t.smallMuted,
       );
     }
 
-    final base = TextStyle(fontSize: fontSize, height: 1.45, color: p.text);
+    final base = t.small;
     final spans = <InlineSpan>[];
     final re = RegExp(r'[A-Za-z0-9]+|[^A-Za-z0-9]+');
 
@@ -86,23 +79,21 @@ class HighlightedAnswer extends StatelessWidget {
         case _WordState.matched:
           spans.add(TextSpan(
             text: chunk,
-            style: base.copyWith(
-              color: cerulean,
-              fontWeight: FontWeight.w700,
+            style: t.smallStrong.copyWith(
+              color: matchedColor,
               decoration: TextDecoration.underline,
-              decorationColor: cerulean,
+              decorationColor: matchedColor,
             ),
           ));
           break;
         case _WordState.missing:
           spans.add(TextSpan(
             text: chunk,
-            style: base.copyWith(
-              color: rose,
-              fontWeight: FontWeight.w700,
+            style: t.smallStrong.copyWith(
+              color: missingColor,
               decoration: TextDecoration.underline,
               decorationStyle: TextDecorationStyle.dashed,
-              decorationColor: rose,
+              decorationColor: missingColor,
             ),
           ));
           break;
@@ -116,52 +107,43 @@ class HighlightedAnswer extends StatelessWidget {
   }
 }
 
-/// Legend: "Matched" in cerulean, "Missing" in neon rose.
 class MatchLegend extends StatelessWidget {
   const MatchLegend({super.key});
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final cerulean = p.isDark ? AppColors.cerulean : AppColors.ceruleanInk;
-    final rose = p.isDark ? AppColors.rose : AppColors.roseInk;
+    final t = context.text;
+    final matchedColor = p.isDark ? AppColors.hotPink : AppColors.pinkInk;
+    final missingColor = p.isDark ? AppColors.cream : AppColors.navy;
 
-    Widget chip(String label, Color color, TextDecorationStyle style) => Row(
+    Widget chip(String label, Color color) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(width: 14, height: 3, color: color),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Text(
               label,
-              style: TextStyle(
-                fontFamily: AppTheme.monoFontFamily,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: color,
-              ),
+              style: t.eyebrow.copyWith(color: color),
             ),
           ],
         );
 
     return Wrap(
       spacing: 16,
-      runSpacing: 4,
+      runSpacing: 8,
       children: [
-        chip('MATCHED', cerulean, TextDecorationStyle.solid),
-        chip('MISSING', rose, TextDecorationStyle.dashed),
+        chip('MATCHED', matchedColor),
+        chip('MISSING', missingColor),
       ],
     );
   }
 }
 
-/// Full per-question comparison block.
 class MatchComparisonBlock extends StatelessWidget {
   final List<String> finderAnswers;
   final List<String> claimantAnswers;
   final String category;
-
-  /// Wording for the stored side, e.g. "Stored finder answer".
   final String finderLabel;
   final String claimantLabel;
 
@@ -176,24 +158,16 @@ class MatchComparisonBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final t = context.text;
     final count = claimantAnswers.length > finderAnswers.length
         ? claimantAnswers.length
         : finderAnswers.length;
-
-    TextStyle label() => TextStyle(
-          fontFamily: AppTheme.monoFontFamily,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: p.textFaint,
-        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const MatchLegend(),
-        const SizedBox(height: 10),
+        const SizedBox(height: 16),
         for (var i = 0; i < count; i++) ...[
           Builder(builder: (context) {
             final fAns = i < finderAnswers.length ? finderAnswers[i] : '';
@@ -204,14 +178,14 @@ class MatchComparisonBlock extends StatelessWidget {
               category: category,
             );
             return Padding(
-              padding: EdgeInsets.only(bottom: i == count - 1 ? 0 : 14),
+              padding: EdgeInsets.only(bottom: i == count - 1 ? 0 : 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('QUESTION ${i + 1}', style: label()),
-                  const SizedBox(height: 6),
-                  Text(finderLabel, style: TextStyle(fontSize: 11.5, color: p.textDim)),
-                  const SizedBox(height: 2),
+                  Text('QUESTION ${i + 1}', style: t.eyebrow),
+                  const SizedBox(height: 8),
+                  Text(finderLabel, style: t.smallMuted),
+                  const SizedBox(height: 8),
                   HighlightedAnswer(
                     text: fAns,
                     matchedTokens: q.matchedTokens,
@@ -219,8 +193,8 @@ class MatchComparisonBlock extends StatelessWidget {
                     isFinderSide: true,
                   ),
                   const SizedBox(height: 8),
-                  Text(claimantLabel, style: TextStyle(fontSize: 11.5, color: p.textDim)),
-                  const SizedBox(height: 2),
+                  Text(claimantLabel, style: t.smallMuted),
+                  const SizedBox(height: 8),
                   HighlightedAnswer(
                     text: cAns,
                     matchedTokens: q.matchedTokens,

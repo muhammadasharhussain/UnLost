@@ -71,6 +71,12 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
   fonts:
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/BricolageGrotesque-Variable.ttf
+          weight: 700
     - family: InstrumentSans
       fonts:
         - asset: assets/fonts/InstrumentSans-400.ttf
@@ -81,20 +87,14 @@ flutter:
           weight: 600
         - asset: assets/fonts/InstrumentSans-700.ttf
           weight: 700
-    - family: PlayfairDisplay
-      fonts:
-        - asset: assets/fonts/PlayfairDisplay-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/PlayfairDisplay-BlackItalic.ttf
-          weight: 900
-          style: italic
     - family: JetBrainsMono
       fonts:
-        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+        - asset: assets/fonts/JetBrainsMono-Variable.ttf
           weight: 400
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/Inter-Variable.ttf
+        - asset: assets/fonts/JetBrainsMono-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-Variable.ttf
+          weight: 600
     - family: Unbounded
       fonts:
         - asset: assets/fonts/Unbounded-Black.ttf
@@ -104,10 +104,8 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
-  #   - images/a_dot_ham.jpeg
+  assets:
+    - assets/images/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

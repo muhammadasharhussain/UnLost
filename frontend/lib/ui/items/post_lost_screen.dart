@@ -1,6 +1,15 @@
 // lib/ui/items/post_lost_screen.dart
+//
+// POST LOST SCREEN — ORDERED MOBILE SECTIONS:
+// Full-screen step-by-step flow (Step 1 of 3 with top progress bar):
+// - Step 1: Category & Item Name (What)
+// - Step 2: Campus Location & Date Lost (Where & When)
+// - Step 3: Details & Identifying Markings (Details)
+// Sticky Next / Submit button at bottom.
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
@@ -8,13 +17,11 @@ import '../../core/constants/categories.dart';
 import '../../core/matching/case_recommender.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_backdrop.dart';
 import '../../core/widgets/case_card.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/custom_text_field.dart';
 import '../../core/widgets/section_panel.dart';
 import '../../data/models/item_model.dart';
-import '../../providers/auth_provider.dart';
 import '../../providers/items_provider.dart';
 import 'item_detail_screen.dart';
 
@@ -42,7 +49,7 @@ class _PostLostScreenState extends State<PostLostScreen> {
   late String _selectedCategory;
   late String _selectedArea;
   late DateTime _selectedDate;
-  String _dateOption = 'today'; // 'today', 'yesterday', 'other'
+  String _dateOption = 'today';
   bool _isOtherArea = false;
   final _otherAreaController = TextEditingController();
 
@@ -57,7 +64,6 @@ class _PostLostScreenState extends State<PostLostScreen> {
     _selectedCategory = widget.initialCategory ?? ItemCategories.all.first.id;
     _selectedArea = widget.initialArea ?? AppConstants.campusAreas.first;
     _selectedDate = DateTime.now();
-
     if (widget.initialTitle != null) {
       _titleController.text = widget.initialTitle!;
     }
@@ -65,454 +71,371 @@ class _PostLostScreenState extends State<PostLostScreen> {
 
   @override
   void dispose() {
+    _otherAreaController.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
-    _otherAreaController.dispose();
     super.dispose();
   }
 
-  Future<void> _pickCustomDate() async {
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime.now().subtract(const Duration(days: 30)),
-      lastDate: DateTime.now(),
-    );
-    if (pickedDate == null || !mounted) return;
-    setState(() {
-      _selectedDate = pickedDate;
-      _dateOption = 'other';
-    });
-  }
-
-  void _setDateOption(String opt) {
-    setState(() {
-      _dateOption = opt;
-      if (opt == 'today') {
-        _selectedDate = DateTime.now();
-      } else if (opt == 'yesterday') {
-        _selectedDate = DateTime.now().subtract(const Duration(days: 1));
-      }
-    });
-  }
-
-  Future<void> _submitForm() async {
-    if (_titleController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a brief item name')),
-      );
-      return;
-    }
-
+  Future<void> _submitLostReport() async {
     setState(() => _isSubmitting = true);
-
-    final finalArea = _isOtherArea && _otherAreaController.text.trim().isNotEmpty
+    final area = _isOtherArea
         ? _otherAreaController.text.trim()
         : _selectedArea;
 
-    final itemsProv = context.read<ItemsProvider>();
-    final item = await itemsProv.postLostItem(
-      title: _titleController.text.trim(),
-      category: _selectedCategory,
-      description: _descriptionController.text.trim(),
-      area: finalArea,
-      dateTime: _selectedDate,
-    );
+    final item = await context.read<ItemsProvider>().reportLost(
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          category: _selectedCategory,
+          area: area,
+          dateTime: _selectedDate,
+        );
 
+    if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    if (item != null && mounted) {
-      _showSubmittedWithMatches(item);
+    if (item != null) {
+      final itemsProv = context.read<ItemsProvider>();
+      final foundItems =
+          itemsProv.items.where((i) => i.isFound && i.isApproved).toList();
+      final matches = CaseRecommender.findPotentialMatches(item, foundItems)
+          .map((r) => r.item)
+          .toList();
+
+      if (matches.isNotEmpty) {
+        _showMatchBottomSheet(item, matches);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lost report submitted for admin verification!'),
+            duration: Duration(seconds: 3),
+          ),
+        );
+        Navigator.pop(context);
+      }
     }
   }
 
-  void _showSubmittedWithMatches(ItemModel postedItem) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final itemsProv = context.read<ItemsProvider>();
-    final auth = context.read<AuthProvider>();
-    final viewerId = auth.currentUser?.id ?? '';
-    final isAdmin = auth.currentUser?.isAdmin == true;
-
-    final recs = CaseRecommender.recommend(postedItem, itemsProv.items);
-
+  void _showMatchBottomSheet(ItemModel lostItem, List<ItemModel> matches) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-        ),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkCard : AppColors.lightCard,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-            width: 1.5,
+      builder: (ctx) {
+        final t = ctx.text;
+        final isDark = ctx.isDarkMode;
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.indigoRaised : AppColors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
-        ),
-        child: SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 12),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.emerald.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.check_circle_outline_rounded,
-                  size: 32,
-                  color: isDark ? AppColors.emerald : AppColors.emeraldInk,
-                ),
-              ),
-              const SizedBox(height: 12),
+              Text('Potential Matches Found!', style: t.h2),
+              const SizedBox(height: 6),
               Text(
-                'Report Submitted!',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  'Sent to campus admin for review. Possible matching found items:',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                  ),
-                ),
+                'We found existing found items matching your description.',
+                style: t.smallMuted,
               ),
               const SizedBox(height: 16),
-              if (recs.isNotEmpty)
-                Flexible(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    shrinkWrap: true,
-                    itemCount: recs.length,
-                    itemBuilder: (context, idx) {
-                      final match = recs[idx].item;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: CaseCard(
-                          item: match,
-                          viewerId: viewerId,
-                          viewerIsAdmin: isAdmin,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ItemDetailScreen(itemId: match.id),
-                              ),
-                            );
-                          },
+              for (final match in matches.take(2))
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: CaseCard(
+                    item: match,
+                    viewerId: lostItem.posterId,
+                    viewerIsAdmin: false,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ItemDetailScreen(itemId: match.id),
                         ),
                       );
                     },
                   ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'No immediate matches yet. You will be notified when someone reports finding this.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    ),
-                  ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: CustomButton(
-                  text: 'Done',
-                  variant: ButtonVariant.primary,
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    Navigator.pop(context);
-                  },
-                ),
+              CustomButton(
+                text: 'Done',
+                variant: ButtonVariant.primary,
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  Navigator.pop(context);
+                },
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final t = context.text;
     final isDark = context.isDarkMode;
+    final p = context.palette;
 
-    return AppBackdrop(
-      child: Scaffold(
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: Text('Report Lost Item', style: t.h3),
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const Text('I lost something'),
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back_ios_new_rounded, color: p.text, size: 20),
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(CupertinoIcons.arrow_left),
+          onPressed: () {
+            if (_step > 1) {
+              setState(() => _step--);
+            } else {
+              Navigator.pop(context);
+            }
+          },
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.navyDeep : AppColors.creamSurface,
+            border: Border(top: BorderSide(color: p.hairline)),
+          ),
+          child: CustomButton(
+            text: _step == 3
+                ? (_isSubmitting ? 'Submitting...' : 'Submit Lost Report')
+                : 'Continue',
+            variant: ButtonVariant.primary,
+            isLoading: _isSubmitting,
             onPressed: () {
-              if (_step > 1) {
-                setState(() => _step--);
+              HapticFeedback.lightImpact();
+              if (_step == 1) {
+                if (_titleController.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Please enter an item name')),
+                  );
+                  return;
+                }
+                setState(() => _step = 2);
+              } else if (_step == 2) {
+                setState(() => _step = 3);
               } else {
-                Navigator.pop(context);
+                _submitLostReport();
               }
             },
           ),
         ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              // Step progress header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(top: 8, bottom: 24),
+          children: [
+            // Step progress bar (Step 1 of 3)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('STEP $_step OF 3', style: t.eyebrowPink),
+                      Text(
+                        _step == 1
+                            ? 'What was lost?'
+                            : (_step == 2 ? 'Where & when?' : 'Details'),
+                        style: t.captionDim,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: _step / 3.0,
+                      minHeight: 6,
+                      backgroundColor: isDark
+                          ? AppColors.navyRaised
+                          : AppColors.creamRow,
+                      valueColor: const AlwaysStoppedAnimation(AppColors.hotPink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── STEP 1: WHAT WAS LOST? ────────────────────────────────────
+            if (_step == 1) ...[
+              SectionPanel(
+                title: 'Item Category',
+                subtitle: 'Select the matching campus category',
+                revealIndex: 0,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final cat in ItemCategories.all)
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedCategory = cat.id);
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _selectedCategory == cat.id
+                                ? (isDark ? AppColors.creamSurface : AppColors.navy)
+                                : (isDark
+                                    ? AppColors.navyRaised
+                                    : AppColors.creamRow),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _selectedCategory == cat.id
+                                  ? (isDark ? AppColors.creamSurface : AppColors.navy)
+                                  : p.hairline,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                cat.icon,
+                                size: 14,
+                                color: _selectedCategory == cat.id
+                                    ? (isDark ? AppColors.navy : AppColors.creamSurface)
+                                    : p.text,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                cat.name,
+                                style: _selectedCategory == cat.id
+                                    ? t.captionDim.copyWith(
+                                        color: isDark ? AppColors.navy : AppColors.creamSurface,
+                                        fontWeight: FontWeight.w700,
+                                      )
+                                    : t.captionDim,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SectionPanel(
+                title: 'Item Name',
+                subtitle: 'Be specific (e.g. Blue HydroFlask, M1 MacBook Air)',
+                revealIndex: 1,
+                child: CustomTextField(
+                  controller: _titleController,
+                  hintText: 'Enter item title...',
+                ),
+              ),
+            ],
+
+            // ── STEP 2: WHERE & WHEN? ─────────────────────────────────────
+            if (_step == 2) ...[
+              SectionPanel(
+                title: 'Campus Area',
+                subtitle: 'Where did you last see the item?',
+                revealIndex: 0,
+                child: Column(
+                  children: [
+                    for (final area in AppConstants.campusAreas)
+                      RadioListTile<String>(
+                        title: Text(area, style: t.body),
+                        value: area,
+                        groupValue: _selectedArea,
+                        activeColor: AppColors.mint,
+                        onChanged: (val) {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _selectedArea = val!;
+                            _isOtherArea = false;
+                          });
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              SectionPanel(
+                title: 'When was it lost?',
+                revealIndex: 1,
                 child: Row(
                   children: [
-                    Text(
-                      'Step $_step of 3',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? AppColors.coral : AppColors.coralInk,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: _step / 3.0,
-                          backgroundColor: p.hairline,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            isDark ? AppColors.coral : AppColors.coralInk,
-                          ),
-                          minHeight: 6,
-                        ),
+                      child: CupertinoSegmentedControl<String>(
+                        children: const {
+                          'today': Padding(
+                              padding: EdgeInsets.all(8), child: Text('Today')),
+                          'yesterday': Padding(
+                              padding: EdgeInsets.all(8),
+                              child: Text('Yesterday')),
+                        },
+                        groupValue: _dateOption,
+                        selectedColor: isDark ? AppColors.creamSurface : AppColors.navy,
+                        borderColor: p.hairline,
+                        onValueChanged: (val) {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _dateOption = val;
+                            if (val == 'today') {
+                              _selectedDate = DateTime.now();
+                            } else {
+                              _selectedDate = DateTime.now()
+                                  .subtract(const Duration(days: 1));
+                            }
+                          });
+                        },
                       ),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: Form(
-                  key: _formKey,
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    children: [
-                      if (_step == 1) ...[
-                        // Step 1: Category & Name
-                        SectionPanel(
-                          title: '1. What item did you lose?',
-                          subtitle: 'Tap the category that best describes it',
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: ItemCategories.all.map((cat) {
-                              final sel = _selectedCategory == cat.id;
-                              return ChoiceChip(
-                                label: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(cat.icon, size: 16),
-                                    const SizedBox(width: 6),
-                                    Text(cat.name),
-                                  ],
-                                ),
-                                selected: sel,
-                                onSelected: (_) =>
-                                    setState(() => _selectedCategory = cat.id),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                        SectionPanel(
-                          title: 'Item name',
-                          subtitle: 'e.g. Blue HP Pavilion Laptop, Student ID',
-                          child: CustomTextField(
-                            controller: _titleController,
-                            hintText: 'What was it called?',
-                            prefixIcon: const Icon(CupertinoIcons.tag, size: 18),
-                          ),
-                        ),
-                      ] else if (_step == 2) ...[
-                        // Step 2: Where & When
-                        SectionPanel(
-                          title: '2. Where did you lose it?',
-                          subtitle: 'Pick campus place or type a specific spot',
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  ...AppConstants.campusAreas.map((area) {
-                                    final sel = !_isOtherArea && _selectedArea == area;
-                                    return ChoiceChip(
-                                      label: Text(area),
-                                      selected: sel,
-                                      onSelected: (_) => setState(() {
-                                        _selectedArea = area;
-                                        _isOtherArea = false;
-                                      }),
-                                    );
-                                  }),
-                                  ChoiceChip(
-                                    label: const Text('Other spot...'),
-                                    selected: _isOtherArea,
-                                    onSelected: (_) => setState(() => _isOtherArea = true),
-                                  ),
-                                ],
-                              ),
-                              if (_isOtherArea) ...[
-                                const SizedBox(height: 12),
-                                CustomTextField(
-                                  controller: _otherAreaController,
-                                  hintText: 'Specific room, bench or bus stop',
-                                  prefixIcon: const Icon(CupertinoIcons.location, size: 18),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        SectionPanel(
-                          title: 'When was it lost?',
-                          subtitle: 'Pick approx date',
-                          child: Row(
-                            children: [
-                              ChoiceChip(
-                                label: const Text('Today'),
-                                selected: _dateOption == 'today',
-                                onSelected: (_) => _setDateOption('today'),
-                              ),
-                              const SizedBox(width: 8),
-                              ChoiceChip(
-                                label: const Text('Yesterday'),
-                                selected: _dateOption == 'yesterday',
-                                onSelected: (_) => _setDateOption('yesterday'),
-                              ),
-                              const SizedBox(width: 8),
-                              ChoiceChip(
-                                label: Text(
-                                  _dateOption == 'other'
-                                      ? DateFormat('MMM d').format(_selectedDate)
-                                      : 'Pick date',
-                                ),
-                                selected: _dateOption == 'other',
-                                onSelected: (_) => _pickCustomDate(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else ...[
-                        // Step 3: Description & Submit
-                        SectionPanel(
-                          title: '3. Any unique markings or details?',
-                          subtitle: 'Color, stickers, scratches or wallpaper',
-                          child: CustomTextField(
-                            controller: _descriptionController,
-                            hintText: 'Add short description to help identify it',
-                            maxLines: 3,
-                          ),
-                        ),
-                        SectionPanel(
-                          title: 'Review Summary',
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _summaryRow('Item:', _titleController.text.isEmpty ? 'Untitled' : _titleController.text),
-                              _summaryRow('Category:', ItemCategories.getById(_selectedCategory).name),
-                              _summaryRow('Place:', _isOtherArea && _otherAreaController.text.isNotEmpty ? _otherAreaController.text : _selectedArea),
-                              _summaryRow('Date:', DateFormat('EEEE, MMM d').format(_selectedDate)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+            ],
+
+            // ── STEP 3: DETAILS & MARKINGS ────────────────────────────────
+            if (_step == 3) ...[
+              SectionPanel(
+                title: 'Identifying Details',
+                subtitle: 'Mention stickers, scratches, case color, or contents',
+                revealIndex: 0,
+                child: CustomTextField(
+                  controller: _descriptionController,
+                  hintText: 'Provide unique distinguishing details...',
+                  maxLines: 4,
                 ),
               ),
-              // Bottom action bar: Single primary button
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: _step < 3
-                    ? CustomButton(
-                        text: 'Continue',
-                        variant: ButtonVariant.primary,
-                        onPressed: () {
-                          if (_step == 1 && _titleController.text.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Please enter an item name')),
-                            );
-                            return;
-                          }
-                          setState(() => _step++);
-                        },
-                      )
-                    : CustomButton(
-                        text: 'Post Lost Report',
-                        isLoading: _isSubmitting,
-                        variant: ButtonVariant.primary,
-                        onPressed: _submitForm,
-                      ),
+              SectionPanel(
+                title: 'Report Summary',
+                revealIndex: 1,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Item: ${_titleController.text}', style: t.bodyStrong),
+                    const SizedBox(height: 4),
+                    Text('Category: ${_selectedCategory.toUpperCase()}',
+                        style: t.smallMuted),
+                    const SizedBox(height: 4),
+                    Text('Area: $_selectedArea', style: t.smallMuted),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Date: ${DateFormat('MMMM d, yyyy').format(_selectedDate)}',
+                      style: t.smallMuted,
+                    ),
+                  ],
+                ),
               ),
             ],
-          ),
+          ],
         ),
-      ),
-    );
-  }
-
-  Widget _summaryRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 80,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13,
-                color: context.palette.textDim,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: context.palette.text,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

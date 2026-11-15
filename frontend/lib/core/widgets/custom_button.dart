@@ -2,13 +2,15 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import 'beam_search_bar.dart';
-import 'glow_pill_button.dart';
 
-/// glow = soft cerulean glowing pill, glowGlass = same shape in glass.
-enum ButtonVariant { primary, secondary, outline, danger, glow, glowGlass }
+enum ButtonVariant { primary, secondary, outline, danger, destructive, glow, glowGlass }
 
-class CustomButton extends StatelessWidget {
+/// Clean fintech mobile button:
+/// Primary = Black pill with white text
+/// Secondary = Row surface with black text
+/// Outline = Transparent with hairline border
+/// Danger = Red error pill
+class CustomButton extends StatefulWidget {
   final String text;
   final VoidCallback? onPressed;
   final bool isLoading;
@@ -16,6 +18,7 @@ class CustomButton extends StatelessWidget {
   final IconData? icon;
   final double? width;
   final double height;
+  final bool fullWidth;
 
   const CustomButton({
     super.key,
@@ -25,150 +28,104 @@ class CustomButton extends StatelessWidget {
     this.variant = ButtonVariant.primary,
     this.icon,
     this.width,
-    this.height = 54.0,
+    this.height = 50.0,
+    this.fullWidth = true,
   });
+
+  @override
+  State<CustomButton> createState() => _CustomButtonState();
+}
+
+class _CustomButtonState extends State<CustomButton> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final t = context.text;
+    final isDark = context.isDarkMode;
 
     Color bg;
     Color fg;
     BorderSide borderSide = BorderSide.none;
 
-    switch (variant) {
+    switch (widget.variant) {
       case ButtonVariant.primary:
-        bg = p.isDark ? AppColors.coral : AppColors.coralInk;
-        fg = p.isDark ? AppColors.onCoral : Colors.white;
+        bg = isDark ? AppColors.creamSurface : AppColors.navy;
+        fg = isDark ? AppColors.navy : AppColors.cream;
         break;
       case ButtonVariant.secondary:
-        bg = p.isDark ? AppColors.darkCardSubtle : AppColors.lightCard;
-        fg = p.text;
-        borderSide = BorderSide(color: p.hairline);
+        bg = isDark ? AppColors.navyRaised : AppColors.creamRow;
+        fg = isDark ? AppColors.cream : AppColors.navy;
         break;
       case ButtonVariant.outline:
         bg = Colors.transparent;
         fg = p.text;
-        borderSide = BorderSide(
-          color: p.isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          width: 1.5,
-        );
+        borderSide = BorderSide(color: p.hairline, width: 1.0);
         break;
       case ButtonVariant.danger:
+      case ButtonVariant.destructive:
         bg = AppColors.error;
-        fg = Colors.white;
+        fg = AppColors.white;
         break;
       case ButtonVariant.glow:
       case ButtonVariant.glowGlass:
-        bg = Colors.transparent;
-        fg = p.text;
+        bg = isDark ? AppColors.white : AppColors.black;
+        fg = isDark ? AppColors.black : AppColors.white;
         break;
     }
 
-    if (variant == ButtonVariant.glow || variant == ButtonVariant.glowGlass) {
-      return GlowPillButton(
-        label: text,
-        icon: icon,
-        width: width ?? double.infinity,
-        height: height,
-        isLoading: isLoading,
-        tone: variant == ButtonVariant.glow ? GlowTone.primary : GlowTone.glass,
-        onPressed: onPressed,
-      );
-    }
+    final effectiveWidth = widget.fullWidth ? double.infinity : widget.width;
 
-    // Secondary and outline buttons use the dark beam pill (beam runs on
-    // hover, focus and press). Primary stays cerulean, danger stays red.
-    if (variant == ButtonVariant.secondary || variant == ButtonVariant.outline) {
-      return BeamSurface(
-        width: width ?? double.infinity,
-        height: height,
-        semanticLabel: text,
-        onPressed: isLoading ? null : onPressed,
-        child: isLoading
-            ? SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  valueColor: AlwaysStoppedAnimation<Color>(fg),
-                ),
-              )
-            : Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, size: 18),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
+    return AnimatedScale(
+      scale: _pressed ? 0.98 : 1.0,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+      child: SizedBox(
+        width: effectiveWidth,
+        height: widget.height,
+        child: Material(
+          color: bg,
+          borderRadius: BorderRadius.circular(widget.height / 2),
+          child: InkWell(
+            onTap: widget.isLoading ? null : widget.onPressed,
+            onHighlightChanged: (h) => setState(() => _pressed = h),
+            borderRadius: BorderRadius.circular(widget.height / 2),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(widget.height / 2),
+                border: borderSide != BorderSide.none
+                    ? Border.fromBorderSide(borderSide)
+                    : null,
+              ),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: widget.isLoading
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(fg),
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (widget.icon != null) ...[
+                          Icon(widget.icon, size: 18, color: fg),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(
+                          widget.text,
+                          style: t.bodyStrong.copyWith(color: fg),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-      );
-    }
-
-    return SizedBox(
-      width: width ?? double.infinity,
-      height: height,
-      child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: bg,
-          foregroundColor: fg,
-          elevation: 0,
-          disabledBackgroundColor: bg.withValues(alpha: 0.6),
-          disabledForegroundColor: fg.withValues(alpha: 0.6),
-          side: borderSide,
-          shape: const StadiumBorder(),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
+          ),
         ),
-        child: isLoading
-            ? SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  valueColor: AlwaysStoppedAnimation<Color>(fg),
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 18, color: fg),
-                    const SizedBox(width: 8),
-                  ],
-                  Flexible(
-                    child: Text(
-                      text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: fg,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
       ),
     );
   }

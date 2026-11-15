@@ -8,7 +8,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../providers/reviews_provider.dart';
 
-/// Row of five stars. Read-only when [onChanged] is null.
 class StarRating extends StatelessWidget {
   final int rating;
   final double size;
@@ -24,7 +23,7 @@ class StarRating extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final lit = p.isDark ? AppColors.rose : AppColors.roseInk;
+    final lit = p.isDark ? AppColors.hotPink : AppColors.pinkInk;
 
     return Semantics(
       label: '$rating out of 5 stars',
@@ -45,7 +44,7 @@ class StarRating extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onChanged!(i + 1),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: icon,
               ),
             ),
@@ -56,7 +55,6 @@ class StarRating extends StatelessWidget {
   }
 }
 
-/// Small selectable pill used for outcome and tags.
 class _ChoicePill extends StatelessWidget {
   final String label;
   final bool selected;
@@ -71,7 +69,8 @@ class _ChoicePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final accent = p.isDark ? AppColors.rose : AppColors.roseInk;
+    final t = context.text;
+    final accent = p.isDark ? AppColors.mint : AppColors.mintInk;
 
     return Semantics(
       button: true,
@@ -82,7 +81,7 @@ class _ChoicePill extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: selected ? accent.withValues(alpha: 0.14) : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
@@ -93,11 +92,7 @@ class _ChoicePill extends StatelessWidget {
           ),
           child: Text(
             label.toUpperCase(),
-            style: TextStyle(
-              fontFamily: AppTheme.monoFontFamily,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
+            style: t.eyebrow.copyWith(
               color: selected ? accent : p.textDim,
             ),
           ),
@@ -107,7 +102,6 @@ class _ChoicePill extends StatelessWidget {
   }
 }
 
-/// "How did it go?" bottom sheet. Skippable. One review per person per case.
 class ReviewSheet extends StatefulWidget {
   final String caseId;
   final String viewerId;
@@ -122,7 +116,6 @@ class ReviewSheet extends StatefulWidget {
     required this.aboutName,
   });
 
-  /// Returns true when a review was submitted.
   static Future<bool> show(
     BuildContext context, {
     required String caseId,
@@ -197,7 +190,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final accent = p.isDark ? AppColors.rose : AppColors.roseInk;
+    final t = context.text;
     final firstName = widget.aboutName.trim().split(' ').first;
     final lowRatingWithComment =
         isFlaggedRating(_rating == 0 ? 5 : _rating, _commentController.text);
@@ -206,14 +199,14 @@ class _ReviewSheetState extends State<ReviewSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         decoration: BoxDecoration(
-          color: p.isDark ? AppColors.darkSurface : AppColors.lightCard,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          color: p.isDark ? AppColors.darkCard : AppColors.lightCard,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(top: BorderSide(color: p.hairline, width: 1.5)),
         ),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 18),
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,44 +221,27 @@ class _ReviewSheetState extends State<ReviewSheet> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  'CASE CLOSED',
-                  style: TextStyle(
-                    fontFamily: AppTheme.monoFontFamily,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
-                    color: accent,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'How did it go?',
-                  style: TextStyle(
-                    fontFamily: AppTheme.displayFontFamily,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color: p.text,
-                  ),
-                ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 16),
+                Text('CASE CLOSED', style: t.eyebrowPink),
+                const SizedBox(height: 8),
+                Text('How did it go?', style: t.h1),
+                const SizedBox(height: 8),
                 Text(
                   'Rate your experience with $firstName. Reviews are shown on profiles. '
                   'They do not change anyone\'s trust score.',
-                  style: TextStyle(fontSize: 13, height: 1.4, color: p.textDim),
+                  style: t.smallMuted,
                 ),
                 const SizedBox(height: 16),
                 StarRating(
                   rating: _rating,
-                  size: 34,
+                  size: 32,
                   onChanged: (v) => setState(() {
                     _rating = v;
                     _error = null;
                   }),
                 ),
-                const SizedBox(height: 14),
-                _label(context, 'OUTCOME'),
+                const SizedBox(height: 16),
+                Text('OUTCOME', style: t.eyebrow),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -279,29 +255,30 @@ class _ReviewSheetState extends State<ReviewSheet> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                _label(context, 'WHAT STOOD OUT (OPTIONAL)'),
+                const SizedBox(height: 16),
+                Text('WHAT STOOD OUT (OPTIONAL)', style: t.eyebrow),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final t in kReviewTags)
+                    for (final tag in kReviewTags)
                       _ChoicePill(
-                        label: t,
-                        selected: _tags.contains(t),
+                        label: tag,
+                        selected: _tags.contains(tag),
                         onTap: () => setState(() {
-                          if (!_tags.add(t)) _tags.remove(t);
+                          if (!_tags.add(tag)) _tags.remove(tag);
                         }),
                       ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _commentController,
                   maxLength: 280,
                   maxLines: 3,
                   minLines: 2,
+                  style: t.body,
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     hintText: 'Add a short comment (optional)',
@@ -309,42 +286,39 @@ class _ReviewSheetState extends State<ReviewSheet> {
                 ),
                 if (lowRatingWithComment && _rating != 0)
                   Padding(
-                    padding: const EdgeInsets.only(top: 2, bottom: 6),
+                    padding: const EdgeInsets.only(top: 8, bottom: 8),
                     child: Text(
                       'Reviews of 1 or 2 stars with a comment are also shown to campus admins.',
-                      style: TextStyle(fontSize: 12, height: 1.35, color: p.textDim),
+                      style: t.smallMuted,
                     ),
                   ),
                 if (_error != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 4),
+                    padding: const EdgeInsets.only(top: 8, bottom: 8),
                     child: Text(
                       _error!,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                      style: t.smallStrong.copyWith(
                         color: AppColors.readable(
-                            AppColors.error, Theme.of(context).brightness),
+                          AppColors.error,
+                          Theme.of(context).brightness,
+                        ),
                       ),
                     ),
                   ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 16),
                 Row(
                   children: [
                     TextButton(
                       onPressed: _isSubmitting
                           ? null
                           : () => Navigator.of(context).pop(false),
-                      child: Text(
-                        'Skip',
-                        style: TextStyle(color: p.textDim, fontWeight: FontWeight.w600),
-                      ),
+                      child: Text('Skip', style: t.smallStrong),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: CustomButton(
                         text: 'Send review',
-                        icon: CupertinoIcons.paperplane_fill,
+                        icon: CupertinoIcons.paperplane,
                         height: 48,
                         isLoading: _isSubmitting,
                         onPressed: _isSubmitting ? null : _submit,
@@ -360,23 +334,8 @@ class _ReviewSheetState extends State<ReviewSheet> {
       ),
     );
   }
-
-  Widget _label(BuildContext context, String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontFamily: AppTheme.monoFontFamily,
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.8,
-        color: context.palette.textFaint,
-      ),
-    );
-  }
 }
 
-/// "How did it go?" card shown on a resolved case in My Activity.
-/// Hides itself once the viewer has reviewed the case.
 class ReviewPromptCard extends StatefulWidget {
   final String caseId;
   final String viewerId;
@@ -396,7 +355,7 @@ class ReviewPromptCard extends StatefulWidget {
 }
 
 class _ReviewPromptCardState extends State<ReviewPromptCard> {
-  bool? _reviewed; // null while loading
+  bool? _reviewed;
 
   @override
   void initState() {
@@ -434,25 +393,17 @@ class _ReviewPromptCardState extends State<ReviewPromptCard> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final accent = p.isDark ? AppColors.rose : AppColors.roseInk;
+    final t = context.text;
+    final accent = p.isDark ? AppColors.hotPink : AppColors.pinkInk;
 
     if (_reviewed == null) return const SizedBox.shrink();
 
     if (_reviewed == true) {
       return Row(
         children: [
-          Icon(CupertinoIcons.checkmark_seal_fill, size: 14, color: accent),
-          const SizedBox(width: 6),
-          Text(
-            'REVIEW SENT. THANK YOU.',
-            style: TextStyle(
-              fontFamily: AppTheme.monoFontFamily,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-              color: p.textDim,
-            ),
-          ),
+          Icon(CupertinoIcons.checkmark_seal, size: 16, color: accent),
+          const SizedBox(width: 8),
+          Text('REVIEW SENT. THANK YOU.', style: t.eyebrow),
         ],
       );
     }
@@ -460,34 +411,25 @@ class _ReviewPromptCardState extends State<ReviewPromptCard> {
     final firstName = widget.aboutName.trim().split(' ').first;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: accent.withValues(alpha: 0.6), width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'HOW DID IT GO?',
-            style: TextStyle(
-              fontFamily: AppTheme.monoFontFamily,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-              color: accent,
-            ),
-          ),
-          const SizedBox(height: 4),
+          Text('HOW DID IT GO?', style: t.eyebrowPink),
+          const SizedBox(height: 8),
           Text(
             'Leave a quick review for $firstName.',
-            style: TextStyle(fontSize: 13, color: p.textDim, height: 1.35),
+            style: t.smallMuted,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           CustomButton(
             text: 'Leave a review',
-            icon: CupertinoIcons.star_fill,
-            height: 40,
+            icon: CupertinoIcons.star,
+            height: 44,
             onPressed: _open,
             variant: ButtonVariant.secondary,
           ),

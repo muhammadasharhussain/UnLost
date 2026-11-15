@@ -1,20 +1,24 @@
 // lib/ui/admin/admin_dashboard_screen.dart
+//
+// ADMIN DASHBOARD SCREEN — ORDERED MOBILE SECTIONS:
+// Segmented control under app bar: Posts / Claims / Feedback
+// Stack of sections with review cards and Approve / Reject / Pass in card footer.
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
-import '../../core/matching/match_scorer.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/case_card.dart';
 import '../../core/widgets/custom_button.dart';
-import '../../core/widgets/match_highlight.dart';
 import '../../core/widgets/empty_state_view.dart';
 import '../../core/widgets/section_panel.dart';
 import '../../core/widgets/trust_score_badge.dart';
 import '../../data/models/claim_model.dart';
 import '../../data/models/item_model.dart';
 import '../../providers/admin_provider.dart';
+import '../../providers/reviews_provider.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final bool isEmbedded;
@@ -28,634 +32,478 @@ class AdminDashboardScreen extends StatefulWidget {
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
 
-class _AdminDashboardScreenState extends State<AdminDashboardScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  int _activeQueue = 0; // 0 = Posts, 1 = Claims, 2 = Feedback
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AdminProvider>().loadAdminData();
+      context.read<ReviewsProvider>().loadAll();
     });
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
   }
 
   void _showRejectPostDialog(ItemModel item) {
     String selectedReason = AppConstants.postRejectionReasons.first;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: isDark ? AppColors.darkCard : AppColors.lightCard,
-          title: const Text('Reject Post'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Select the reason for rejection (this will be shown to the poster):',
-                style: TextStyle(fontSize: 13),
+        builder: (context, setDialogState) {
+          final p = context.palette;
+          final t = context.text;
+          return AlertDialog(
+            backgroundColor: p.panel,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Text('Reject Post', style: t.h3),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Select reason for rejecting "${item.title}":',
+                    style: t.smallMuted),
+                const SizedBox(height: 12),
+                for (final reason in AppConstants.postRejectionReasons)
+                  RadioListTile<String>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(reason, style: t.body),
+                    value: reason,
+                    groupValue: selectedReason,
+                    activeColor: AppColors.mint,
+                    onChanged: (val) {
+                      setDialogState(() => selectedReason = val!);
+                    },
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('Cancel', style: t.bodyMuted),
               ),
-              const SizedBox(height: 12),
-              ...AppConstants.postRejectionReasons.map((reason) {
-                final isSelected = selectedReason == reason;
-                return ListTile(
-                  title: Text(reason, style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500)),
-                  trailing: isSelected ? const Icon(CupertinoIcons.checkmark_alt, size: 16, color: AppColors.primary) : null,
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  onTap: () {
-                    setDialogState(() => selectedReason = reason);
-                  },
-                );
-              }),
+              CupertinoButton(
+                color: AppColors.error,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                borderRadius: BorderRadius.circular(10),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  context
+                      .read<AdminProvider>()
+                      .rejectPost(item.id, selectedReason);
+                },
+                child: Text('Reject',
+                    style: t.captionMint.copyWith(color: Colors.white)),
+              ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await context
-                    .read<AdminProvider>()
-                    .rejectPost(item.id, selectedReason);
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-              child: const Text('Reject Post', style: TextStyle(color: AppColors.onRose)),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  void _showRejectClaimDialog(ClaimModel claim, {required bool asFake}) {
+  void _showRejectClaimDialog(ClaimModel claim) {
     String selectedReason = AppConstants.claimRejectionReasons.first;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: isDark ? AppColors.darkCard : AppColors.lightCard,
-          title: Text(asFake ? 'Reject Claim as FAKE' : 'Reject Claim'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (asFake)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    'DANGER: Rejecting as fake will dock the student\'s trust score by 20 points.',
-                    style: TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w700),
+        builder: (context, setDialogState) {
+          final p = context.palette;
+          final t = context.text;
+          return AlertDialog(
+            backgroundColor: p.panel,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Text('Reject Claim', style: t.h3),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Select reason for rejecting this claim:',
+                    style: t.smallMuted),
+                const SizedBox(height: 12),
+                for (final reason in AppConstants.claimRejectionReasons)
+                  RadioListTile<String>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(reason, style: t.body),
+                    value: reason,
+                    groupValue: selectedReason,
+                    activeColor: AppColors.mint,
+                    onChanged: (val) {
+                      setDialogState(() => selectedReason = val!);
+                    },
                   ),
-                ),
-              const Text(
-                'Select rejection reason:',
-                style: TextStyle(fontSize: 13),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text('Cancel', style: t.bodyMuted),
               ),
-              const SizedBox(height: 12),
-              ...AppConstants.claimRejectionReasons.map((reason) {
-                final isSelected = selectedReason == reason;
-                return ListTile(
-                  title: Text(reason, style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500)),
-                  trailing: isSelected ? const Icon(CupertinoIcons.checkmark_alt, size: 16, color: AppColors.primary) : null,
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  onTap: () {
-                    setDialogState(() => selectedReason = reason);
-                  },
-                );
-              }),
+              CupertinoButton(
+                color: AppColors.error,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                borderRadius: BorderRadius.circular(10),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  context
+                      .read<AdminProvider>()
+                      .rejectClaim(claim.id, selectedReason);
+                },
+                child: Text('Reject',
+                    style: t.captionMint.copyWith(color: Colors.white)),
+              ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                final adminProv = context.read<AdminProvider>();
-                if (asFake) {
-                  await adminProv.rejectClaimAsFake(claim.id, selectedReason);
-                } else {
-                  await adminProv.rejectClaim(claim.id, selectedReason);
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-              child: Text(
-                asFake ? 'Confirm Fake' : 'Reject',
-                style: const TextStyle(color: AppColors.onRose),
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final adminProv = context.watch<AdminProvider>();
+    final admin = context.watch<AdminProvider>();
+    final reviews = context.watch<ReviewsProvider>();
+    final isDark = context.isDarkMode;
+    final t = context.text;
+    final p = context.palette;
+
+    final pendingPosts = admin.pendingPosts;
+    final pendingClaims = admin.pendingClaims;
+    final allFeedback = reviews.reunions;
+
+    final Widget body = RefreshIndicator(
+      color: AppColors.hotPink,
+      backgroundColor: isDark ? AppColors.navyRaised : AppColors.creamSurface,
+      onRefresh: () async {
+        HapticFeedback.lightImpact();
+        await Future.wait([
+          admin.loadAdminData(),
+          reviews.loadAll(),
+        ]);
+      },
+      child: ListView(
+        physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics()),
+        padding: const EdgeInsets.only(top: 8, bottom: 96),
+        children: [
+          // Segmented Control (Posts / Claims / Feedback)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Container(
+              height: 42,
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.navyRaised : AppColors.creamRow,
+                borderRadius: BorderRadius.circular(21),
+                border: Border.all(color: p.hairline),
+              ),
+              child: Row(
+                children: [
+                  _buildQueueTab(
+                    label: 'Posts',
+                    count: pendingPosts.length,
+                    index: 0,
+                  ),
+                  _buildQueueTab(
+                    label: 'Claims',
+                    count: pendingClaims.length,
+                    index: 1,
+                  ),
+                  _buildQueueTab(
+                    label: 'Feedback',
+                    count: allFeedback.length,
+                    index: 2,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // ── POSTS QUEUE ──────────────────────────────────────────────
+          if (_activeQueue == 0) ...[
+            if (pendingPosts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(32),
+                child: EmptyStateView(
+                  title: 'All posts verified',
+                  message: 'No pending posts awaiting campus admin approval.',
+                  icon: CupertinoIcons.checkmark_shield_fill,
+                ),
+              )
+            else
+              for (int i = 0; i < pendingPosts.length; i++)
+                _buildPostReviewSection(pendingPosts[i], i),
+          ],
+
+          // ── CLAIMS QUEUE ─────────────────────────────────────────────
+          if (_activeQueue == 1) ...[
+            if (pendingClaims.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(32),
+                child: EmptyStateView(
+                  title: 'All claims reviewed',
+                  message: 'No pending ownership claims awaiting admin review.',
+                  icon: CupertinoIcons.checkmark_seal_fill,
+                ),
+              )
+            else
+              for (int i = 0; i < pendingClaims.length; i++)
+                _buildClaimReviewSection(pendingClaims[i], i),
+          ],
+
+          // ── FEEDBACK QUEUE ───────────────────────────────────────────
+          if (_activeQueue == 2) ...[
+            if (allFeedback.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(32),
+                child: EmptyStateView(
+                  title: 'No feedback yet',
+                  message: 'Completed handovers will show community feedback here.',
+                  icon: CupertinoIcons.star_lefthalf_fill,
+                ),
+              )
+            else
+              SectionPanel(
+                title: 'Campus Handover Reviews',
+                subtitle: 'Audited user feedback ratings',
+                revealIndex: 0,
+                child: Column(
+                  children: [
+                    for (final r in allFeedback)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.indigoDeep
+                              : AppColors.lavenderSoft,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: p.hairline),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment:
+                                  MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(r.itemTitle, style: t.bodyStrong),
+                                Row(
+                                  children: [
+                                    const Icon(CupertinoIcons.star_fill,
+                                        size: 14, color: AppColors.mint),
+                                    const SizedBox(width: 4),
+                                    Text('${r.rating}.0', style: t.bodyStrong),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(r.comment, style: t.smallMuted),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+
+    if (widget.isEmbedded) {
+      return body;
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: Text(
-          widget.isEmbedded ? 'Review Queues' : 'Campus Admin Area',
-          style: TextStyle(
-            fontFamily: AppTheme.displayFontFamily,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.6,
-            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-          ),
-        ),
-        automaticallyImplyLeading: !widget.isEmbedded,
-        leading: widget.isEmbedded
-            ? null
-            : IconButton(
-                icon: const Icon(CupertinoIcons.arrow_left),
-                onPressed: () => Navigator.pop(context),
-              ),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: AppColors.primary,
-          indicatorWeight: 3,
-          labelColor: AppColors.primary,
-          unselectedLabelColor:
-              isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-          labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-          tabs: [
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Posts Queue'),
-                  if (adminProv.pendingPosts.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '${adminProv.pendingPosts.length}',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.onCerulean,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Claims Queue'),
-                  if (adminProv.pendingClaims.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '${adminProv.pendingClaims.length}',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.onCerulean,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
+        title: Text('Admin Dashboard', style: t.h3),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildPostsQueueTab(context),
-          _buildClaimsQueueTab(context),
-        ],
-      ),
+      body: body,
     );
   }
 
-  Widget _buildPostsQueueTab(BuildContext context) {
-    final adminProv = context.watch<AdminProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final posts = adminProv.pendingPosts;
-
-    return Column(
-      children: [
-        // Filter Chips Bar (All / Found / Lost)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              _buildTypeFilterChip(
-                label: 'All Posts',
-                filter: 'all',
-                current: adminProv.postTypeFilter,
-                onTap: () => adminProv.setPostTypeFilter('all'),
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildTypeFilterChip(
-                label: 'Found Posts',
-                filter: 'found',
-                current: adminProv.postTypeFilter,
-                onTap: () => adminProv.setPostTypeFilter('found'),
-                isDark: isDark,
-              ),
-              const SizedBox(width: 8),
-              _buildTypeFilterChip(
-                label: 'Lost Reports',
-                filter: 'lost',
-                current: adminProv.postTypeFilter,
-                onTap: () => adminProv.setPostTypeFilter('lost'),
-                isDark: isDark,
-              ),
-            ],
-          ),
-        ),
-
-        Expanded(
-          child: adminProv.isLoading
-              ? const Center(
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-                  ),
-                )
-              : posts.isEmpty
-                  ? const EmptyStateView(
-                      icon: CupertinoIcons.checkmark_seal_fill,
-                      title: 'Queue is Clear',
-                      message: 'No pending student posts awaiting verification review.',
-                    )
-                  : RefreshIndicator(
-                      onRefresh: () => adminProv.loadAdminData(),
-                      color: AppColors.primary,
-                      child: ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        children: [
-                          SectionPanel(
-                            title: 'Posts Queue (${posts.length})',
-                            subtitle: 'Student reports awaiting administrative approval',
-                            icon: CupertinoIcons.shield_fill,
-                            child: Column(
-                              children: posts.map((item) => Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: _postReviewCard(item, adminProv, isDark),
-                              )).toList(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-        ),
-      ],
-    );
-  }
-
-  Widget _postReviewCard(ItemModel item, AdminProvider adminProv, bool isDark) {
+  Widget _buildQueueTab({
+    required String label,
+    required int count,
+    required int index,
+  }) {
+    final isSelected = _activeQueue == index;
+    final t = context.text;
     final p = context.palette;
-    return CaseCard(
-      item: item,
-      viewerId: 'admin',
-      viewerIsAdmin: true,
-      extra: Column(
+    final isDark = context.isDarkMode;
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _activeQueue = index);
+        },
+        child: Container(
+          decoration: BoxDecoration(
+            color: isSelected
+                ? (isDark ? AppColors.creamSurface : AppColors.navy)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Center(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: isSelected
+                        ? t.captionDim.copyWith(
+                            color: isDark ? AppColors.navy : AppColors.creamSurface,
+                            fontWeight: FontWeight.w700,
+                          )
+                        : t.captionDim.copyWith(
+                            color: p.text,
+                          ),
+                  ),
+                  if (count > 0) ...[
+                    const SizedBox(width: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppColors.hotPink
+                            : (isDark
+                                ? AppColors.navy
+                                : AppColors.creamSurface),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: t.captionDim.copyWith(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: isSelected
+                              ? AppColors.onPink
+                              : p.text,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPostReviewSection(ItemModel item, int index) {
+    final t = context.text;
+    final admin = context.read<AdminProvider>();
+
+    return SectionPanel(
+      title: item.title,
+      subtitle: '${item.category.toUpperCase()} • ${item.campusArea}',
+      revealIndex: index,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(item.description, style: t.body),
+          const SizedBox(height: 10),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text('Poster Trust:', style: t.smallMuted),
+              TrustScoreBadge(score: item.userTrustScore, isCompact: true),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Footer actions: Approve / Reject / Pass
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Posted by ${item.posterName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: p.textDim),
+                child: CustomButton(
+                  text: 'Approve',
+                  variant: ButtonVariant.primary,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    admin.approvePost(item.id);
+                  },
                 ),
               ),
-              TrustScoreBadge(score: item.posterTrustScore, isCompact: true),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CustomButton(
+                  text: 'Reject',
+                  variant: ButtonVariant.destructive,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    _showRejectPostDialog(item);
+                  },
+                ),
+              ),
             ],
           ),
-          if (item.isFound && item.hiddenFields.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Poster verification answers',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: p.text),
-                  ),
-                  const SizedBox(height: 4),
-                  ...List.generate(item.hiddenFields.length, (idx) {
-                    return Text(
-                      '${idx + 1}. ${item.hiddenFields[idx]}',
-                      style: TextStyle(fontSize: 11.5, color: p.textDim),
-                    );
-                  }),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-      footer: Row(
-        children: [
-          Expanded(
-            child: CustomButton(
-              text: 'Approve',
-              icon: CupertinoIcons.checkmark_alt,
-              onPressed: () => adminProv.approvePost(item.id),
-              variant: ButtonVariant.glow,
-              height: 44,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: CustomButton(
-              text: 'Reject',
-              icon: CupertinoIcons.xmark,
-              onPressed: () => _showRejectPostDialog(item),
-              variant: ButtonVariant.glowGlass,
-              height: 44,
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildTypeFilterChip({
-    required String label,
-    required String filter,
-    required String current,
-    required VoidCallback onTap,
-    required bool isDark,
-  }) {
-    final isSelected = filter == current;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary
-              : (isDark ? AppColors.darkCard : AppColors.lightCard),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected
-                ? AppColors.primary
-                : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? AppColors.onCerulean : context.palette.text,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildClaimReviewSection(ClaimModel claim, int index) {
+    final t = context.text;
+    final admin = context.read<AdminProvider>();
 
-  Widget _buildClaimsQueueTab(BuildContext context) {
-    final adminProv = context.watch<AdminProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final claims = adminProv.pendingClaims;
-
-    if (adminProv.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-        ),
-      );
-    }
-
-    if (claims.isEmpty) {
-      return const EmptyStateView(
-        icon: CupertinoIcons.shield_lefthalf_fill,
-        title: 'No Pending Claims',
-        message: 'All submitted claims have been reviewed by campus administrators.',
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: () => adminProv.loadAdminData(),
-      color: AppColors.primary,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        children: [
-          SectionPanel(
-            title: 'Claims Queue (${claims.length})',
-            subtitle: 'Verification answers awaiting administrative review',
-            icon: CupertinoIcons.checkmark_shield_fill,
-            child: Column(
-              children: claims.map((claim) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _claimReviewCard(claim, adminProv, isDark),
-              )).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _claimReviewCard(ClaimModel claim, AdminProvider adminProv, bool isDark) {
-    final isFinderMessage = claim.isFinderClaim;
-    final item = ItemModel(
-      id: claim.itemId,
-      type: isFinderMessage ? 'lost' : 'found',
-      title: isFinderMessage ? 'Finder message on a LOST report: ${claim.itemTitle}' : 'Claim: ${claim.itemTitle}',
-      category: claim.itemCategory,
-      description: isFinderMessage
-          ? 'Finder ${claim.claimantName} reports finding this lost item.'
-          : 'Claim submitted by ${claim.claimantName}.',
-      area: 'Claim review',
-      dateTime: claim.createdAt,
-      status: 'claim_pending',
-      posterId: '',
-      posterName: '',
-      posterTrustScore: 0,
-      createdAt: claim.createdAt,
-    );
-    return CaseCard(
-      item: item,
-      claimContext: claim,
-      claims: [claim],
-      viewerId: 'admin',
-      viewerIsAdmin: true,
-      extra: Column(
+    return SectionPanel(
+      title: 'Claim #${claim.id.substring(0, 4)}',
+      subtitle: 'Claim on item #${claim.itemId}',
+      revealIndex: index,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-                // Claimant Info & Trust
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 14,
-                      child: Text(claim.claimantName.isNotEmpty ? claim.claimantName[0] : 'U'),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      claim.claimantName,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                    ),
-                    const Spacer(),
-                    TrustScoreBadge(score: claim.claimantTrustScore, isCompact: true),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // ── Match Band Chip & Low Confidence Warning ──
-                Builder(builder: (context) {
-                  final result = MatchScorer.score(
-                    finderAnswers: claim.finderAnswers,
-                    claimantAnswers: claim.answers,
-                    category: claim.itemCategory,
-                  );
-                  final bandColor = result.band == MatchBand.strong
-                      ? AppColors.success
-                      : (result.band == MatchBand.partial
-                          ? (isDark ? AppColors.emerald : AppColors.emeraldInk)
-                          : (isDark ? AppColors.champagne : AppColors.champagneInk));
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: bandColor.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: bandColor, width: 1.2),
-                            ),
-                            child: Text(
-                              '${result.band.label.toUpperCase()} MATCH',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: bandColor,
-                              ),
-                            ),
-                          ),
-                          if (result.isLowConfidence) ...[
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Low confidence: not enough unique details',
-                              style: TextStyle(fontSize: 11, color: AppColors.warning),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                  );
-                }),
-
-                // ── Side-by-Side Finder Answers vs Claimant Answers ──
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkCardSubtle : AppColors.lightCardSubtle,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isFinderMessage
-                            ? 'Stored owner report vs finder message:'
-                            : 'Stored Finder Answers vs Claimant Answers:',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 10),
-                      MatchComparisonBlock(
-                        finderAnswers: claim.finderAnswers,
-                        claimantAnswers: claim.answers,
-                        category: claim.itemCategory,
-                        finderLabel: isFinderMessage ? 'Owner report' : 'Stored finder answer',
-                        claimantLabel: isFinderMessage ? 'Finder message' : 'Claimant answer',
-                      ),
-                    ],
-                  ),
-                ),
-        ],
-      ),
-      footer: Row(
-        children: [
-          Expanded(
-            child: CustomButton(
-              text: 'Pass',
-              icon: CupertinoIcons.arrow_right_circle_fill,
-              onPressed: () => adminProv.passClaim(claim.id),
-              variant: ButtonVariant.glow,
-              height: 44,
+          Text('Answers Provided:', style: t.smallMuted),
+          const SizedBox(height: 6),
+          for (final ans in claim.answers)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('• $ans', style: t.body),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: CustomButton(
-              text: 'Reject',
-              icon: CupertinoIcons.xmark,
-              onPressed: () => _showRejectClaimDialog(claim, asFake: false),
-              variant: ButtonVariant.glowGlass,
-              height: 44,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Reject as fake (lowers trust)',
-            onPressed: () => _showRejectClaimDialog(claim, asFake: true),
-            icon: const Icon(CupertinoIcons.flag_fill, color: AppColors.error, size: 20),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: CustomButton(
+                  text: 'Pass to Finder',
+                  variant: ButtonVariant.primary,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    admin.passClaim(claim.id);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CustomButton(
+                  text: 'Reject',
+                  variant: ButtonVariant.destructive,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    _showRejectClaimDialog(claim);
+                  },
+                ),
+              ),
+            ],
           ),
         ],
       ),

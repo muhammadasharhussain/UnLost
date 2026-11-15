@@ -1,24 +1,18 @@
 // lib/core/widgets/beam_search_bar.dart
-//
-// Search bar and button surface built on [BorderBeam].
-// Reference spec: dark pill #1D1D1D, 1px inset border (44,47,54 at 52%),
-// 42px high, "Search" placeholder, beam lap of about 3.1 seconds.
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'border_beam.dart';
 
-/// Colours shared by the search bar and beam buttons.
 class BeamColors {
-  static const Color darkFill = Color(0xFF1D1D1D);
-  static const Color darkBorder = Color(0x852C2F36); // 52% of #2C2F36
-  static const Color lightFill = Color(0xFFFFFFFF);
-  static const Color lightBorder = Color(0xFFDADBE1);
+  static const Color darkFill = AppColors.darkCard;
+  static const Color darkBorder = AppColors.darkBorder;
+  static const Color lightFill = AppColors.white;
+  static const Color lightBorder = AppColors.lightBorder;
 
-  // Placeholder: the reference #565656 is only 2.3:1 on #1D1D1D, so we use a
-  // lighter grey (about 5:1) to keep it readable.
-  static const Color darkHint = Color(0xFF8E8E96);
-  static const Color lightHint = Color(0xFF6B6B73);
+  static const Color darkHint = AppColors.darkTextTertiary;
+  static const Color lightHint = AppColors.lightTextTertiary;
 
   static Color fill(bool dark) => dark ? darkFill : lightFill;
   static Color border(bool dark) => dark ? darkBorder : lightBorder;
@@ -38,14 +32,15 @@ class BeamSearchBar extends StatelessWidget {
     required this.onChanged,
     required this.onClear,
     this.hint = 'Search',
-    this.height = 46,
+    this.height = 48,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final t = context.text;
     final dark = p.isDark;
-    final textColor = dark ? const Color(0xFFF6F6F3) : const Color(0xFF0E0E11);
+    final textColor = p.text;
     final r = height / 2;
 
     return SizedBox(
@@ -57,15 +52,15 @@ class BeamSearchBar extends StatelessWidget {
         child: Row(
           children: [
             const SizedBox(width: 16),
-            Icon(CupertinoIcons.search, size: 18, color: BeamColors.hint(dark)),
-            const SizedBox(width: 10),
+            Icon(CupertinoIcons.search, size: 20, color: BeamColors.hint(dark)),
+            const SizedBox(width: 12),
             Expanded(
               child: TextField(
                 controller: controller,
                 onChanged: onChanged,
                 textInputAction: TextInputAction.search,
                 cursorColor: textColor,
-                style: TextStyle(fontSize: 15, color: textColor),
+                style: t.body,
                 decoration: InputDecoration(
                   isCollapsed: true,
                   filled: false,
@@ -73,8 +68,7 @@ class BeamSearchBar extends StatelessWidget {
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   hintText: hint,
-                  hintStyle:
-                      TextStyle(fontSize: 15, color: BeamColors.hint(dark)),
+                  hintStyle: t.bodyMuted,
                 ),
               ),
             ),
@@ -85,8 +79,11 @@ class BeamSearchBar extends StatelessWidget {
                   : IconButton(
                       tooltip: 'Clear search',
                       visualDensity: VisualDensity.compact,
-                      icon: Icon(CupertinoIcons.clear_circled_solid,
-                          size: 18, color: BeamColors.hint(dark)),
+                      icon: Icon(
+                        CupertinoIcons.clear_circled_solid,
+                        size: 20,
+                        color: BeamColors.hint(dark),
+                      ),
                       onPressed: onClear,
                     ),
             ),
@@ -97,8 +94,6 @@ class BeamSearchBar extends StatelessWidget {
   }
 }
 
-/// Dark pill button with a hairline border. The beam runs while the button is
-/// hovered, focused or pressed, so a screen with many buttons stays cheap.
 class BeamSurface extends StatefulWidget {
   final Widget child;
   final VoidCallback? onPressed;
@@ -124,7 +119,9 @@ class _BeamSurfaceState extends State<BeamSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.palette.isDark;
+    final p = context.palette;
+    final t = context.text;
+    final dark = p.isDark;
     final enabled = widget.onPressed != null;
     return Semantics(
       button: true,
@@ -137,9 +134,8 @@ class _BeamSurfaceState extends State<BeamSurface> {
           height: widget.height,
           child: FocusableActionDetector(
             enabled: enabled,
-            mouseCursor: enabled
-                ? SystemMouseCursors.click
-                : SystemMouseCursors.basic,
+            mouseCursor:
+                enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
             onShowHoverHighlight: (v) => setState(() => _hover = v),
             onShowFocusHighlight: (v) => setState(() => _focus = v),
             actions: {
@@ -163,17 +159,9 @@ class _BeamSurfaceState extends State<BeamSurface> {
                 animate: enabled && (_hover || _focus || _down),
                 child: Center(
                   child: DefaultTextStyle.merge(
-                    style: TextStyle(
-                      color: dark
-                          ? const Color(0xFFF6F6F3)
-                          : const Color(0xFF0E0E11),
-                    ),
+                    style: t.bodyMedium,
                     child: IconTheme.merge(
-                      data: IconThemeData(
-                        color: dark
-                            ? const Color(0xFFF6F6F3)
-                            : const Color(0xFF0E0E11),
-                      ),
+                      data: IconThemeData(color: p.text, size: 20),
                       child: widget.child,
                     ),
                   ),

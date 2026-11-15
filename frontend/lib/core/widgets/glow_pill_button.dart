@@ -1,7 +1,4 @@
 // lib/core/widgets/glow_pill_button.dart
-//
-// Soft glowing pill button (primary cerulean, glassy edge, coloured glow),
-// Tones: primary (main action), glass (secondary, same shape) and danger.
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -35,38 +32,30 @@ class GlowPillButton extends StatefulWidget {
 class _GlowPillButtonState extends State<GlowPillButton> {
   bool _hover = false, _down = false;
 
-  // Emerald gradient for primary glow tone
-  static const _primary = [Color(0xFF0B3D2E), Color(0xFF2ECC8F), Color(0xFF5FE0A8)];
-  static const _danger = [Color(0xFF991B1B), Color(0xFFDC2626), Color(0xFFF87171)];
+  static final _primary = [AppColors.navy, AppColors.navyRaised];
+  static final _danger = [AppColors.errorInk, AppColors.error];
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final t = context.text;
     final enabled = widget.onPressed != null && !widget.isLoading;
     final glass = widget.tone == GlowTone.glass;
     final colors = widget.tone == GlowTone.danger ? _danger : _primary;
-    final glow = widget.tone == GlowTone.danger
-        ? const Color(0xFFDC2626)
-        : AppColors.emerald;
+    final glow =
+        widget.tone == GlowTone.danger ? AppColors.error : AppColors.hotPink;
     final fg = glass
         ? p.text
-        : (widget.tone == GlowTone.danger ? Colors.white : (p.isDark ? AppColors.onEmerald : Colors.white));
+        : (widget.tone == GlowTone.danger ? AppColors.cream : AppColors.cream);
     final r = BorderRadius.circular(widget.height / 2);
 
     final decoration = glass
         ? BoxDecoration(
             borderRadius: r,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: p.isDark
-                  ? const [Color(0x22FFFFFF), Color(0x0AFFFFFF)]
-                  : const [Color(0xFFFFFFFF), Color(0xFFF1F1F8)],
-            ),
+            color: p.isDark ? AppColors.darkCard : AppColors.lightCardSubtle,
             border: Border.all(
-              color: _hover
-                  ? const Color(0xFF7C5CF0).withValues(alpha: 0.7)
-                  : (p.isDark ? const Color(0x33FFFFFF) : const Color(0xFFD5D5E2)),
+              color:
+                  _hover ? AppColors.mint.withValues(alpha: 0.7) : p.hairline,
             ),
           )
         : BoxDecoration(
@@ -75,14 +64,13 @@ class _GlowPillButtonState extends State<GlowPillButton> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: colors,
-              stops: const [0, 0.55, 1],
             ),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.30)),
+            border: Border.all(color: AppColors.white.withValues(alpha: 0.25)),
             boxShadow: [
               BoxShadow(
-                color: glow.withValues(alpha: _hover ? 0.50 : 0.34),
-                blurRadius: _hover ? 28 : 22,
-                offset: const Offset(0, 10),
+                color: glow.withValues(alpha: _hover ? 0.42 : 0.26),
+                blurRadius: _hover ? 24 : 18,
+                offset: const Offset(0, 8),
               ),
             ],
           );
@@ -106,7 +94,6 @@ class _GlowPillButtonState extends State<GlowPillButton> {
               child: Stack(
                 children: [
                   if (!glass)
-                    // Soft top-left light, gives the glassy "lit from inside" feel.
                     Positioned.fill(
                       child: IgnorePointer(
                         child: DecoratedBox(
@@ -115,7 +102,7 @@ class _GlowPillButtonState extends State<GlowPillButton> {
                               center: const Alignment(-0.7, -1.2),
                               radius: 1.3,
                               colors: [
-                                Colors.white.withValues(alpha: 0.28),
+                                AppColors.white.withValues(alpha: 0.24),
                                 Colors.transparent,
                               ],
                             ),
@@ -132,7 +119,7 @@ class _GlowPillButtonState extends State<GlowPillButton> {
                       onHighlightChanged: (v) => setState(() => _down = v),
                       child: Center(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 22),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
                           child: widget.isLoading
                               ? SizedBox(
                                   width: 18,
@@ -146,7 +133,7 @@ class _GlowPillButtonState extends State<GlowPillButton> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     if (widget.icon != null) ...[
-                                      Icon(widget.icon, size: 18, color: fg),
+                                      Icon(widget.icon, size: 20, color: fg),
                                       const SizedBox(width: 8),
                                     ],
                                     Flexible(
@@ -154,12 +141,7 @@ class _GlowPillButtonState extends State<GlowPillButton> {
                                         widget.label,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: fg,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: -0.1,
-                                        ),
+                                        style: t.bodyStrong.copyWith(color: fg),
                                       ),
                                     ),
                                   ],

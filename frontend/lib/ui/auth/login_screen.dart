@@ -1,15 +1,22 @@
 // lib/ui/auth/login_screen.dart
+//
+// LOGIN SCREEN — ORDERED MOBILE SECTIONS:
+// 1. Brand Wordmark & Tagline
+// 2. Login Form & Demo Quick-Fill Buttons
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/custom_text_field.dart';
+import '../../core/widgets/section_panel.dart';
 import '../../core/widgets/unlost_wordmark.dart';
 import '../../providers/auth_provider.dart';
 import '../home/main_shell_screen.dart';
 import 'signup_screen.dart';
-import '../../core/widgets/app_backdrop.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -34,6 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
+    HapticFeedback.mediumImpact();
     final auth = context.read<AuthProvider>();
     final success = await auth.login(
       _emailController.text.trim(),
@@ -48,6 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _fillStudentCredentials() {
+    HapticFeedback.selectionClick();
     setState(() {
       _emailController.text = 'terry@campus.edu';
       _passwordController.text = 'student123';
@@ -55,6 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _fillAdminCredentials() {
+    HapticFeedback.selectionClick();
     setState(() {
       _emailController.text = 'admin@campus.edu';
       _passwordController.text = 'admin123';
@@ -63,265 +73,184 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.text;
+    final isDark = context.isDarkMode;
     final auth = context.watch<AuthProvider>();
 
-    return AppBackdrop(
-      child: Scaffold(
+    return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Brand mark: Unlost wordmark
-                    const Center(
-                      child: UnlostWordmark(fontSize: 42),
-                    ),
-                    const SizedBox(height: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 430),
+            child: ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              children: [
+                const SizedBox(height: 16),
+                const Center(
+                  child: UnlostWordmark(
+                    fontSize: 34,
+                    showIcon: true,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(
+                    'Campus Lost & Found Platform',
+                    style: t.smallMuted,
+                  ),
+                ),
+                const SizedBox(height: 24),
 
-                    // Headings
-                    Center(
-                      child: Text(
-                        'Welcome back',
-                        style: TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -1.2,
-                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                // ── SECTION: LOGIN CREDENTIALS ──────────────────────────────
+                SectionPanel(
+                  title: 'Sign In',
+                  subtitle: 'Enter your verified campus email',
+                  revealIndex: 0,
+                  margin: EdgeInsets.zero,
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Campus Email', style: t.bodyStrong),
+                        const SizedBox(height: 6),
+                        CustomTextField(
+                          controller: _emailController,
+                          hintText: 'student@campus.edu',
+                          keyboardType: TextInputType.emailAddress,
+                          prefixIcon: const Icon(CupertinoIcons.mail_solid, size: 18),
+                          validator: (val) {
+                            if (val == null || val.trim().isEmpty) {
+                              return 'Email is required';
+                            }
+                            return null;
+                          },
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Center(
-                      child: Text(
-                        'Log in to recover or return campus items',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                        const SizedBox(height: 16),
+                        Text('Password', style: t.bodyStrong),
+                        const SizedBox(height: 6),
+                        CustomTextField(
+                          controller: _passwordController,
+                          hintText: 'Enter password',
+                          obscureText: _obscurePassword,
+                          prefixIcon: const Icon(CupertinoIcons.lock_fill, size: 18),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscurePassword
+                                  ? CupertinoIcons.eye_slash
+                                  : CupertinoIcons.eye,
+                              size: 18,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _obscurePassword = !_obscurePassword;
+                              });
+                            },
+                          ),
+                          validator: (val) {
+                            if (val == null || val.trim().isEmpty) {
+                              return 'Password is required';
+                            }
+                            return null;
+                          },
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-
-                    // Error banner if any
-                    if (auth.errorMessage != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.errorBg,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                        const SizedBox(height: 20),
+                        CustomButton(
+                          text: 'Sign In',
+                          variant: ButtonVariant.primary,
+                          isLoading: auth.isLoading,
+                          onPressed: _handleLogin,
                         ),
-                        child: Row(
+                        if (auth.errorMessage != null) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            auth.errorMessage!,
+                            style: t.smallError,
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Row(
                           children: [
-                            const Icon(CupertinoIcons.exclamationmark_circle,
-                                size: 18, color: AppColors.error),
+                            const Expanded(child: Divider()),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              child: Text('DEMO ACCOUNTS', style: t.captionDim),
+                            ),
+                            const Expanded(child: Divider()),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: CupertinoButton(
+                                color: isDark
+                                    ? AppColors.navyRaised
+                                    : AppColors.creamRow,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                                borderRadius: BorderRadius.circular(12),
+                                onPressed: _fillStudentCredentials,
+                                child: Text('Student', style: t.captionDim),
+                              ),
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
+                              child: CupertinoButton(
+                                color: isDark
+                                    ? AppColors.navyRaised
+                                    : AppColors.creamRow,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                                borderRadius: BorderRadius.circular(12),
+                                onPressed: _fillAdminCredentials,
+                                child: Text('Campus Admin',
+                                    style: t.captionDim),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text("Don't have an account? ",
+                                style: t.smallMuted),
+                            CupertinoButton(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(20, 20),
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) => const SignupScreen()),
+                                );
+                              },
                               child: Text(
-                                auth.errorMessage!,
-                                style: const TextStyle(
-                                  color: AppColors.error,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
+                                'Sign Up',
+                                style: t.bodyStrong.copyWith(
+                                  color: isDark
+                                      ? AppColors.mint
+                                      : AppColors.mintInk,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(height: 18),
-                    ],
-
-                    // Email input
-                    CustomTextField(
-                      controller: _emailController,
-                      labelText: 'Campus Email',
-                      hintText: 'name@campus.edu',
-                      keyboardType: TextInputType.emailAddress,
-                      prefixIcon: const Icon(CupertinoIcons.mail, size: 20),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Please enter your campus email';
-                        }
-                        if (!val.contains('@')) {
-                          return 'Please enter a valid email';
-                        }
-                        return null;
-                      },
+                      ],
                     ),
-                    const SizedBox(height: 16),
-
-                    // Password input
-                    CustomTextField(
-                      controller: _passwordController,
-                      labelText: 'Password',
-                      hintText: 'Enter your password',
-                      obscureText: _obscurePassword,
-                      prefixIcon: const Icon(CupertinoIcons.lock, size: 20),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? CupertinoIcons.eye
-                              : CupertinoIcons.eye_slash,
-                          size: 18,
-                        ),
-                        onPressed: () =>
-                            setState(() => _obscurePassword = !_obscurePassword),
-                      ),
-                      validator: (val) {
-                        if (val == null || val.length < 6) {
-                          return 'Password must be at least 6 characters';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Login Button
-                    CustomButton(
-                      text: 'Log In',
-                      onPressed: _handleLogin,
-                      isLoading: auth.isLoading,
-                      variant: ButtonVariant.primary,
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Quick Demo Credentials Selector
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkCardSubtle : AppColors.lightCardSubtle,
-                        borderRadius: BorderRadius.circular(26),
-                        border: Border.all(
-                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(CupertinoIcons.sparkles,
-                                  size: 15, color: isDark ? AppColors.primaryLight : AppColors.primary),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Demo Accounts',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: InkWell(
-                                  onTap: _fillStudentCredentials,
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? AppColors.darkCard : Colors.white,
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                                      ),
-                                    ),
-                                    child: const Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Student',
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                                        Text('terry@campus.edu',
-                                            style: TextStyle(fontSize: 10, color: Colors.grey)),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: InkWell(
-                                  onTap: _fillAdminCredentials,
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? AppColors.darkCard : Colors.white,
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                                      ),
-                                    ),
-                                    child: const Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Admin',
-                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                                        Text('admin@campus.edu',
-                                            style: TextStyle(fontSize: 10, color: Colors.grey)),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Sign up navigation
-                    Center(
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            "Don't have an account?",
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => const SignupScreen()),
-                              );
-                            },
-                            child: const Text(
-                              'Sign up',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
       ),
-    ),
     );
   }
 }

@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 class TrustScoreBadge extends StatelessWidget {
   final int score;
@@ -29,35 +30,37 @@ class TrustScoreBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.text;
     final color = AppColors.readable(baseColor, Theme.of(context).brightness);
+
     if (!showProgress) {
       return Container(
         padding: EdgeInsets.symmetric(
-          horizontal: isCompact ? 7 : 9,
-          vertical: isCompact ? 3 : 4,
+          horizontal: isCompact ? 8 : 12,
+          vertical: 6,
         ),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
+          color: color.withValues(alpha: 0.14),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
+          border: Border.all(color: color.withValues(alpha: 0.30), width: 1),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               score >= 80
-                  ? CupertinoIcons.checkmark_seal_fill
-                  : CupertinoIcons.shield_fill,
-              size: isCompact ? 11 : 13,
+                  ? CupertinoIcons.checkmark_seal
+                  : CupertinoIcons.shield,
+              size: 16,
               color: color,
             ),
-            const SizedBox(width: 4),
-            Text(
-              '$label ($score)',
-              style: TextStyle(
-                color: color,
-                fontSize: isCompact ? 11 : 12,
-                fontWeight: FontWeight.w600,
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '$label ($score)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.eyebrow.copyWith(color: color),
               ),
             ),
           ],
@@ -75,39 +78,32 @@ class TrustScoreBadge extends StatelessWidget {
               children: [
                 Icon(
                   score >= 80
-                      ? CupertinoIcons.checkmark_seal_fill
-                      : CupertinoIcons.shield_fill,
-                  size: 16,
+                      ? CupertinoIcons.checkmark_seal
+                      : CupertinoIcons.shield,
+                  size: 20,
                   color: color,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Text(
                   label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: color,
-                  ),
+                  style: t.smallStrong.copyWith(color: color),
                 ),
               ],
             ),
             Text(
               '$score / 100',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+              style: t.smallMono,
             ),
           ],
         ),
         const SizedBox(height: 8),
         ClipRRect(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(
             value: score / 100.0,
+            minHeight: 6,
             backgroundColor: color.withValues(alpha: 0.15),
             valueColor: AlwaysStoppedAnimation<Color>(color),
-            minHeight: 8,
           ),
         ),
       ],

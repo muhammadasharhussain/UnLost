@@ -1,7 +1,7 @@
 // lib/core/widgets/error_state_view.dart
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import 'custom_button.dart';
 
 class ErrorStateView extends StatelessWidget {
@@ -13,14 +13,15 @@ class ErrorStateView extends StatelessWidget {
   const ErrorStateView({
     super.key,
     this.title = 'Something went wrong',
-    this.message = 'Unable to load data. Please check your connection and try again.',
+    this.message =
+        'Unable to load data. Please check your connection and try again.',
     required this.onRetry,
     this.retryLabel = 'Try Again',
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.text;
 
     return Center(
       child: Padding(
@@ -50,22 +51,13 @@ class ErrorStateView extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                letterSpacing: -0.3,
-              ),
+              style: t.h3,
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                height: 1.4,
-              ),
+              style: t.bodyMuted,
             ),
             const SizedBox(height: 24),
             CustomButton(

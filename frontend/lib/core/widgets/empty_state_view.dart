@@ -1,6 +1,5 @@
 // lib/core/widgets/empty_state_view.dart
 import 'package:flutter/cupertino.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'custom_button.dart';
 
@@ -23,48 +22,41 @@ class EmptyStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final t = context.text;
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 72,
-              height: 72,
+              width: 68,
+              height: 68,
               decoration: BoxDecoration(
-                color: context.isDarkMode ? AppColors.darkCard : AppColors.lightCard,
+                color: p.card,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: context.isDarkMode ? AppColors.darkBorder : AppColors.lightBorder,
-                  width: 2,
-                ),
+                border: Border.all(color: p.cardBorder, width: 1.5),
               ),
               child: Center(
-                child: Icon(icon, size: 32, color: p.textDim),
+                child: Icon(icon, size: 30, color: p.textDim),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w600,
-                color: p.text,
-                letterSpacing: -0.4,
-              ),
+              style: t.h3,
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: p.textDim, height: 1.45),
+              style: t.bodyMuted,
             ),
             if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               CustomButton(
                 text: actionLabel!,
                 onPressed: onAction,

@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// Replacement for the clock-style tick-ring dial: a row of 20 thin vertical
-/// notches, lit up to the score (neon rose for lit, border/tickIdle for unlit),
-/// with the score numeral beside it in mono font.
+/// A row of 20 thin vertical notches, lit up to the score (hot pink for lit,
+/// hairline border for unlit), with the score numeral beside it in mono font.
 class TrustStrip extends StatelessWidget {
   final int score;
   final bool showNumber;
@@ -20,12 +19,13 @@ class TrustStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.palette.isDark;
-    final litColor = dark ? AppColors.rose : AppColors.roseInk;
-    final unlitColor = dark ? AppColors.darkBorder : AppColors.lightBorder;
+    final p = context.palette;
+    final t = context.text;
+    final dark = p.isDark;
+    final litColor = dark ? AppColors.hotPink : AppColors.pinkInk;
+    final unlitColor = p.hairline;
 
     final clamped = score.clamp(0, 100);
-    // 20 notches total -> each notch is 5 points
     final litNotches = (clamped / 5).round();
 
     return Semantics(
@@ -50,15 +50,10 @@ class TrustStrip extends StatelessWidget {
             }),
           ),
           if (showNumber) ...[
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Text(
               '$clamped',
-              style: TextStyle(
-                fontFamily: AppTheme.monoFontFamily,
-                fontSize: height * 0.85,
-                fontWeight: FontWeight.w700,
-                color: context.palette.text,
-              ),
+              style: t.h2Mono,
             ),
           ],
         ],

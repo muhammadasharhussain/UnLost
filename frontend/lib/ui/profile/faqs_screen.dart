@@ -1,79 +1,87 @@
 // lib/ui/profile/faqs_screen.dart
+//
+// FAQS SCREEN — ORDERED MOBILE SECTIONS:
+// 1. FAQs Header: Campus verification overview
+// 2. Accordion List: Expandable FAQ items
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/widgets/app_backdrop.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/section_panel.dart';
 
 class FaqsScreen extends StatelessWidget {
   const FaqsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.text;
+    final isDark = context.isDarkMode;
+    final p = context.palette;
 
-    return AppBackdrop(
-      child: Scaffold(
+    return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Frequently Asked Questions'),
+        title: Text('FAQs', style: t.h3),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.arrow_left),
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        itemCount: AppConstants.faqs.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final item = AppConstants.faqs[index];
-          final question = item['question']!;
-          final answer = item['answer']!;
+      body: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        children: [
+          // ── SECTION 1: HEADER ─────────────────────────────────────────
+          SectionPanel(
+            title: 'Campus Lost & Found FAQs',
+            subtitle:
+                'How verification, secret proof answers, and pickup codes work.',
+            icon: CupertinoIcons.question_circle_fill,
+            revealIndex: 0,
+            child: const SizedBox.shrink(),
+          ),
 
-          return Container(
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkCard : AppColors.lightCard,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-              ),
-            ),
-            child: Theme(
-              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                tilePadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-                childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-                title: Text(
-                  question,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+          // ── SECTION 2: ACCORDION LIST ─────────────────────────────────
+          SectionPanel(
+            title: 'Common Questions',
+            revealIndex: 1,
+            child: Column(
+              children: List.generate(AppConstants.faqs.length, (index) {
+                final item = AppConstants.faqs[index];
+                final question = item['question']!;
+                final answer = item['answer']!;
+
+                return Theme(
+                  data: Theme.of(context).copyWith(
+                    dividerColor: Colors.transparent,
                   ),
-                ),
-                iconColor: AppColors.primary,
-                collapsedIconColor:
-                    isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                children: [
-                  Text(
-                    answer,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.lightTextSecondary,
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding:
+                        const EdgeInsets.only(bottom: 12, top: 4),
+                    iconColor: isDark ? AppColors.hotPink : AppColors.pinkInk,
+                    collapsedIconColor: p.textDim,
+                    title: Text(
+                      question,
+                      style: t.bodyStrong,
                     ),
+                    children: [
+                      Text(
+                        answer,
+                        style: t.bodyMuted,
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              }),
             ),
-          );
-        },
+          ),
+        ],
       ),
-    ),
     );
   }
 }

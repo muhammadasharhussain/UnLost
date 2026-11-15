@@ -111,4 +111,7 @@ class CaseRecommender {
     results.sort((a, b) => b.score.compareTo(a.score));
     return results.take(3).toList();
   }
+
+  static List<Recommendation> findPotentialMatches(ItemModel post, List<ItemModel> pool) =>
+      recommend(post, pool);
 }

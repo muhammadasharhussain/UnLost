@@ -1,12 +1,19 @@
 // lib/ui/chat/chat_screen.dart
+//
+// CHAT SCREEN — ORDERED MOBILE SECTIONS:
+// 1. Safety Notice: Campus exchange reminders
+// 2. Chat Thread: Scrollable bubbles and bottom text composer
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/section_panel.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/chat_provider.dart';
-import '../../core/widgets/app_backdrop.dart';
 
 class ChatScreen extends StatefulWidget {
   final String claimId;
@@ -45,6 +52,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
 
+    HapticFeedback.lightImpact();
     context.read<ChatProvider>().sendMessage(widget.claimId, text);
     _messageController.clear();
 
@@ -52,7 +60,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 250),
+          duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
       }
@@ -61,203 +69,156 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final chatProv = context.watch<ChatProvider>();
-    final auth = context.watch<AuthProvider>();
-    final currentUserId = auth.currentUser?.id;
+    final chat = context.watch<ChatProvider>();
+    final messages = chat.messagesFor(widget.claimId);
+    final currentUserId = context.watch<AuthProvider>().currentUser?.id;
+    final isDark = context.isDarkMode;
+    final p = context.palette;
+    final t = context.text;
 
-    return AppBackdrop(
-      child: Scaffold(
+    return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
+        title: Text(widget.recipientName, style: t.h3),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.arrow_left),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.primaryLight.withValues(alpha: 0.2),
-              child: Text(
-                widget.recipientName.isNotEmpty ? widget.recipientName[0] : 'U',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.recipientName,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
-                const Row(
-                  children: [
-                    Icon(CupertinoIcons.circle_fill, size: 8, color: AppColors.success),
-                    SizedBox(width: 4),
-                    Text(
-                      'Handover Chat Active',
-                      style: TextStyle(fontSize: 10, color: AppColors.success),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
       body: Column(
         children: [
-          // Safety Tip Banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: isDark ? AppColors.darkCard : AppColors.lightCardSubtle,
-            child: const Row(
-              children: [
-                Icon(CupertinoIcons.shield_fill, size: 14, color: AppColors.primary),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Always meet in public campus locations (Library, Student Center, or Security Desk).',
-                    style: TextStyle(fontSize: 11),
-                  ),
-                ),
-              ],
-            ),
+          // ── SECTION 1: SAFETY REMINDER ───────────────────────────────
+          SectionPanel(
+            title: 'Campus Safe Meeting Spot',
+            subtitle:
+                'Meet in well-lit public campus locations (e.g. Student Center, Library).',
+            icon: CupertinoIcons.shield_lefthalf_fill,
+            revealIndex: 0,
+            child: const SizedBox.shrink(),
           ),
 
-          // Messages List
+          // ── SECTION 2: CHAT THREAD ───────────────────────────────────
           Expanded(
-            child: chatProv.isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-                    ),
+            child: messages.isEmpty
+                ? Center(
+                    child: Text('No messages yet. Say hello!',
+                        style: t.smallMuted),
                   )
-                : chatProv.messages.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No messages yet. Send a message to coordinate pickup.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                : ListView.builder(
+                    controller: _scrollController,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      final msg = messages[index];
+                      final isMe = msg.senderId == currentUserId;
+
+                      return Align(
+                        alignment: isMe
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          constraints: BoxConstraints(
+                            maxWidth:
+                                MediaQuery.sizeOf(context).width * 0.75,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isMe
+                                ? AppColors.navy
+                                : (isDark
+                                    ? AppColors.navyRaised
+                                    : AppColors.creamSurface),
+                            borderRadius: BorderRadius.circular(16).copyWith(
+                              bottomRight: isMe ? const Radius.circular(2) : null,
+                              bottomLeft: !isMe ? const Radius.circular(2) : null,
+                            ),
+                            border: Border.all(
+                              color: isMe ? Colors.transparent : p.hairline,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: isMe
+                                ? CrossAxisAlignment.end
+                                : CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                msg.text,
+                                style: isMe
+                                    ? t.bodyStrong.copyWith(
+                                        color: AppColors.cream)
+                                    : t.body,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                DateFormat('h:mm a').format(msg.timestamp),
+                                style: isMe
+                                    ? t.captionDim.copyWith(
+                                        color: AppColors.cream
+                                            .withValues(alpha: 0.7),
+                                        fontSize: 10,
+                                      )
+                                    : t.smallMuted.copyWith(fontSize: 10),
+                              ),
+                            ],
                           ),
                         ),
-                      )
-                    : ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        itemCount: chatProv.messages.length,
-                        itemBuilder: (context, index) {
-                          final msg = chatProv.messages[index];
-                          final isMine = msg.senderId == currentUserId;
-                          final timeStr = DateFormat('h:mm a').format(msg.timestamp);
-
-                          return Align(
-                            alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              constraints: BoxConstraints(
-                                maxWidth: MediaQuery.of(context).size.width * 0.75,
-                              ),
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: isMine
-                                    ? AppColors.primary
-                                    : (isDark ? AppColors.darkCard : AppColors.lightCard),
-                                borderRadius: BorderRadius.only(
-                                  topLeft: const Radius.circular(16),
-                                  topRight: const Radius.circular(16),
-                                  bottomLeft: Radius.circular(isMine ? 16 : 4),
-                                  bottomRight: Radius.circular(isMine ? 4 : 16),
-                                ),
-                                border: isMine
-                                    ? null
-                                    : Border.all(
-                                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                                      ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment:
-                                    isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    msg.text,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: isMine
-                                          ? Colors.white
-                                          : (isDark
-                                              ? AppColors.darkTextPrimary
-                                              : AppColors.lightTextPrimary),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    timeStr,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: isMine
-                                          ? Colors.white70
-                                          : (isDark
-                                              ? AppColors.darkTextTertiary
-                                              : AppColors.lightTextTertiary),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                      );
+                    },
+                  ),
           ),
 
-          // Message Input Bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkCard : Colors.white,
-              border: Border(
-                top: BorderSide(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                ),
+          // Chat Input Composer
+          SafeArea(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.navyDeep : AppColors.creamSurface,
+                border: Border(top: BorderSide(color: p.hairline)),
               ),
-            ),
-            child: SafeArea(
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _messageController,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color:
+                            isDark ? AppColors.navyRaised : AppColors.creamRow,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: p.hairline),
                       ),
-                      decoration: InputDecoration(
-                        hintText: 'Type your message...',
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                        filled: true,
-                        fillColor: isDark ? AppColors.darkCardSubtle : AppColors.lightCardSubtle,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide.none,
+                      child: TextField(
+                        controller: _messageController,
+                        style: t.body,
+                        decoration: InputDecoration(
+                          hintText: 'Type a message...',
+                          hintStyle: t.smallMuted,
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 12),
                         ),
+                        onSubmitted: (_) => _sendMessage(),
                       ),
-                      onSubmitted: (_) => _sendMessage(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: IconButton(
-                      icon: const Icon(CupertinoIcons.arrow_up, size: 20, color: Colors.white),
-                      onPressed: _sendMessage,
+                  CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(44, 44),
+                    color: AppColors.navy,
+                    borderRadius: BorderRadius.circular(22),
+                    onPressed: _sendMessage,
+                    child: const Icon(
+                      CupertinoIcons.arrow_up,
+                      color: AppColors.cream,
+                      size: 20,
                     ),
                   ),
                 ],
@@ -266,7 +227,6 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ],
       ),
-    ),
     );
   }
 }

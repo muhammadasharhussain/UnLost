@@ -1,5 +1,6 @@
 // lib/features/help/coach_tour.dart
 import 'dart:math' as math;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_colors.dart';
@@ -10,11 +11,13 @@ class TourStep {
   final GlobalKey targetKey;
   final String title;
   final String description;
+  final IconData icon;
 
   const TourStep({
     required this.targetKey,
     required this.title,
     required this.description,
+    required this.icon,
   });
 }
 
@@ -22,10 +25,12 @@ class TourController {
   static const String prefKey = 'coach_tour_completed_v1';
   static bool sessionTourActive = false;
 
-  static final GlobalKey dockKey = GlobalKey(debugLabel: 'tour_dock');
-  static final GlobalKey searchKey = GlobalKey(debugLabel: 'tour_search');
   static final GlobalKey postKey = GlobalKey(debugLabel: 'tour_post');
+  static final GlobalKey searchKey = GlobalKey(debugLabel: 'tour_search');
+  static final GlobalKey activityKey = GlobalKey(debugLabel: 'tour_activity');
   static final GlobalKey helpKey = GlobalKey(debugLabel: 'tour_help');
+
+  static GlobalKey get dockKey => activityKey;
 
   static Future<bool> shouldShowTour() async {
     if (sessionTourActive) return false;
@@ -46,56 +51,44 @@ class TourController {
     } catch (_) {}
   }
 
+  static Future<void> resetTour() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(prefKey, false);
+    } catch (_) {}
+  }
+
   static void start(
     BuildContext context, {
-    required bool isAdmin,
+    bool isAdmin = false,
     VoidCallback? onComplete,
   }) {
-    final steps = isAdmin
-        ? [
-            TourStep(
-              targetKey: dockKey,
-              title: 'Navigation Dock',
-              description: 'Switch quickly between Review Queues, Browse feed, and Admin Profile.',
-            ),
-            TourStep(
-              targetKey: searchKey,
-              title: 'Search & Filters',
-              description: 'Filter posts by keyword, category, or status instantly.',
-            ),
-            TourStep(
-              targetKey: postKey,
-              title: 'Audit & Overview',
-              description: 'Track campus return statistics and system-wide verification health.',
-            ),
-            TourStep(
-              targetKey: helpKey,
-              title: 'Admin Help Desk',
-              description: 'Campus admin guide and automated verification support.',
-            ),
-          ]
-        : [
-            TourStep(
-              targetKey: dockKey,
-              title: 'Navigation Dock',
-              description: 'Switch between the campus Browse feed, My Activity tracker, and Profile.',
-            ),
-            TourStep(
-              targetKey: searchKey,
-              title: 'Smart Search',
-              description: 'Search lost and found items across campus by category and keywords.',
-            ),
-            TourStep(
-              targetKey: postKey,
-              title: 'Post Item',
-              description: 'Report lost possessions or items you found with 2 verification questions.',
-            ),
-            TourStep(
-              targetKey: helpKey,
-              title: 'Unlost Assistant',
-              description: 'Tap Help anytime for chatbot guidance, claiming rules, and OTP handover tips.',
-            ),
-          ];
+    final steps = [
+      TourStep(
+        targetKey: postKey,
+        title: 'Post (+)',
+        description: 'Lost or found something? Start here.',
+        icon: CupertinoIcons.add_circled,
+      ),
+      TourStep(
+        targetKey: searchKey,
+        title: 'Search',
+        description: 'Check here first. Your item may already be found.',
+        icon: CupertinoIcons.search,
+      ),
+      TourStep(
+        targetKey: activityKey,
+        title: isAdmin ? 'Admin Queues' : 'Activity',
+        description: 'Track your posts, claims and pickup codes.',
+        icon: CupertinoIcons.square_list,
+      ),
+      TourStep(
+        targetKey: helpKey,
+        title: 'Help',
+        description: 'Stuck? Ask the UnLost assistant.',
+        icon: CupertinoIcons.question_circle,
+      ),
+    ];
 
     sessionTourActive = true;
     showDialog<void>(
@@ -128,8 +121,50 @@ class CoachTourOverlay extends StatefulWidget {
   State<CoachTourOverlay> createState() => _CoachTourOverlayState();
 }
 
-class _CoachTourOverlayState extends State<CoachTourOverlay> {
+class _CoachTourOverlayState extends State<CoachTourOverlay>
+    with TickerProviderStateMixin {
   int _currentStep = 0;
+  Rect? _prevRect;
+  Rect? _currentRect;
+
+  late final AnimationController _moveController;
+  late final Animation<double> _moveAnimation;
+  late final AnimationController _pulseController;
+
+  @override
+  void initState() {
+    super.initState();
+    _moveController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _moveAnimation = CurvedAnimation(
+      parent: _moveController,
+      curve: Curves.easeOutCubic,
+    );
+
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final r = _getTargetRect(widget.steps[_currentStep].targetKey);
+      setState(() {
+        _prevRect = r;
+        _currentRect = r;
+      });
+      _moveController.value = 1.0;
+    });
+  }
+
+  @override
+  void dispose() {
+    _moveController.dispose();
+    _pulseController.dispose();
+    super.dispose();
+  }
 
   Rect? _getTargetRect(GlobalKey key) {
     final currentContext = key.currentContext;
@@ -140,195 +175,315 @@ class _CoachTourOverlayState extends State<CoachTourOverlay> {
     return offset & renderBox.size;
   }
 
+  void _goToStep(int nextIdx) {
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final oldRect = _currentRect ?? _getTargetRect(widget.steps[_currentStep].targetKey);
+    final newRect = _getTargetRect(widget.steps[nextIdx].targetKey);
+
+    setState(() {
+      _prevRect = oldRect ?? newRect;
+      _currentRect = newRect;
+      _currentStep = nextIdx;
+    });
+
+    if (reduceMotion) {
+      _moveController.value = 1.0;
+    } else {
+      _moveController.forward(from: 0.0);
+    }
+  }
+
   void _next() {
     if (_currentStep < widget.steps.length - 1) {
-      setState(() => _currentStep++);
+      _goToStep(_currentStep + 1);
     } else {
       widget.onDone();
     }
   }
 
+  void _back() {
+    if (_currentStep > 0) {
+      _goToStep(_currentStep - 1);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     final step = widget.steps[_currentStep];
-    final rect = _getTargetRect(step.targetKey);
-    final size = MediaQuery.of(context).size;
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final liveRect = _getTargetRect(step.targetKey) ?? _currentRect;
+    final size = MediaQuery.sizeOf(context);
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-    final targetCenter = rect != null ? rect.center : Offset(size.width / 2, size.height / 2);
+    if (reduceMotion && _pulseController.isAnimating) {
+      _pulseController.stop();
+    } else if (!reduceMotion && !_pulseController.isAnimating) {
+      _pulseController.repeat(reverse: true);
+    }
+
+    // Lavender-soft tooltip card: Indigo-deep text on lavender-soft passes > 12:1
+    final cardTheme = AppTheme.light();
+    final t = AppText(UnlostPalette.light);
+
+    final targetCenter =
+        liveRect != null ? liveRect.center : Offset(size.width / 2, size.height / 2);
     final isTargetInTopHalf = targetCenter.dy < size.height / 2;
 
-    return Semantics(
-      label: 'Tour step ${_currentStep + 1} of ${widget.steps.length}: ${step.title}. ${step.description}',
-      child: Stack(
-        children: [
-          // Dim background with cutout
-          CustomPaint(
-            size: size,
-            painter: _CutoutPainter(
-              targetRect: rect,
-              overlayColor: Colors.black.withValues(alpha: p.isDark ? 0.78 : 0.65),
-            ),
-          ),
+    return Theme(
+      data: cardTheme,
+      child: Semantics(
+        label:
+            'Tour step ${_currentStep + 1} of ${widget.steps.length}: ${step.title}. ${step.description}',
+        child: Stack(
+          children: [
+            // Dimmed indigo-deep overlay with spotlight cutout and pulsing mint ring
+            AnimatedBuilder(
+              animation: Listenable.merge([_moveAnimation, _pulseController]),
+              builder: (context, _) {
+                final interpolatedRect = (_prevRect != null && liveRect != null)
+                    ? Rect.lerp(_prevRect, liveRect, _moveAnimation.value)
+                    : liveRect;
 
-          // Dismiss tap catcher outside target
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: _next,
-            ),
-          ),
-
-          // Tour card
-          Positioned(
-            left: 20,
-            right: 20,
-            top: isTargetInTopHalf ? math.min(size.height - 220, (rect?.bottom ?? targetCenter.dy) + 20) : null,
-            bottom: !isTargetInTopHalf ? math.min(size.height - 220, size.height - (rect?.top ?? targetCenter.dy) + 20) : null,
-            child: Material(
-              color: Colors.transparent,
-              child: AnimatedContainer(
-                duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: p.isDark ? AppColors.darkCard : AppColors.lightCard,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: p.isDark ? AppColors.cerulean : AppColors.ceruleanInk,
-                    width: 1.5,
+                return CustomPaint(
+                  size: size,
+                  painter: _SpotlightCutoutPainter(
+                    targetRect: interpolatedRect,
+                    overlayColor: AppColors.indigoDeep.withValues(alpha: 0.82),
+                    pulseValue: reduceMotion ? 0.5 : _pulseController.value,
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: p.shadow,
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'STEP ${_currentStep + 1} / ${widget.steps.length}',
-                          style: TextStyle(
-                            fontFamily: AppTheme.monoFontFamily,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
-                            color: p.isDark ? AppColors.cerulean : AppColors.ceruleanInk,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: widget.onDone,
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            'Skip',
-                            style: TextStyle(
-                              fontFamily: AppTheme.monoFontFamily,
-                              fontSize: 12,
-                              color: p.textDim,
-                            ),
-                          ),
+                );
+              },
+            ),
+
+            // Tap outside advances step
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _next,
+              ),
+            ),
+
+            // Lavender-soft tooltip card
+            Positioned(
+              left: math.max(16, math.min(size.width - 376, targetCenter.dx - 180)),
+              width: math.min(360, size.width - 32),
+              top: isTargetInTopHalf
+                  ? math.min(
+                      size.height - 240,
+                      (liveRect?.bottom ?? targetCenter.dy) + 24,
+                    )
+                  : null,
+              bottom: !isTargetInTopHalf
+                  ? math.min(
+                      size.height - 240,
+                      size.height - (liveRect?.top ?? targetCenter.dy) + 24,
+                    )
+                  : null,
+              child: Material(
+                color: Colors.transparent,
+                child: AnimatedBuilder(
+                  animation: _moveAnimation,
+                  builder: (context, child) {
+                    final slideOffset = reduceMotion
+                        ? 0.0
+                        : (1.0 - _moveAnimation.value) * 16.0;
+                    return Opacity(
+                      opacity: reduceMotion ? 1.0 : _moveAnimation.value.clamp(0.0, 1.0),
+                      child: Transform.translate(
+                        offset: Offset(0, slideOffset),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.creamSurface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: AppColors.hotPink,
+                        width: 1.5,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x66000000),
+                          blurRadius: 24,
+                          offset: Offset(0, 12),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      step.title,
-                      style: TextStyle(
-                        fontFamily: AppTheme.displayFontFamily,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: p.text,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      step.description,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.4,
-                        color: p.textDim,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: ElevatedButton(
-                        onPressed: _next,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: p.isDark ? AppColors.cerulean : AppColors.ceruleanInk,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Header row: icon + title + Skip button
+                        Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: AppColors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppColors.lightBorder),
+                              ),
+                              child: Icon(
+                                step.icon,
+                                size: 20,
+                                color: AppColors.indigoDeep,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                step.title,
+                                style: t.h3,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: widget.onDone,
+                              child: Text(
+                                'SKIP',
+                                style: t.eyebrow,
+                              ),
+                            ),
+                          ],
                         ),
-                        child: Text(
-                          _currentStep < widget.steps.length - 1 ? 'Next' : 'Got it',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.onCerulean,
-                          ),
+                        const SizedBox(height: 12),
+                        Text(
+                          step.description,
+                          style: t.bodyMuted,
                         ),
-                      ),
+                        const SizedBox(height: 24),
+                        // Footer row: step dots + Back / Next buttons
+                        Row(
+                          children: [
+                            // Step dots
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: List.generate(widget.steps.length, (idx) {
+                                final active = idx == _currentStep;
+                                return AnimatedContainer(
+                                  duration: reduceMotion
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 200),
+                                  margin: const EdgeInsets.only(right: 6),
+                                  width: active ? 18 : 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: active
+                                        ? AppColors.mintInk
+                                        : AppColors.indigoDeep.withValues(alpha: 0.25),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                );
+                              }),
+                            ),
+                            const Spacer(),
+                            if (_currentStep > 0) ...[
+                              TextButton(
+                                onPressed: _back,
+                                child: Text(
+                                  'Back',
+                                  style: t.smallStrong,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            ElevatedButton(
+                              onPressed: _next,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.navy,
+                                foregroundColor: AppColors.cream,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 12,
+                                ),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: Text(
+                                _currentStep < widget.steps.length - 1
+                                    ? 'Next'
+                                    : 'Done',
+                                style: t.smallStrong.copyWith(
+                                  color: AppColors.cream,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _CutoutPainter extends CustomPainter {
+class _SpotlightCutoutPainter extends CustomPainter {
   final Rect? targetRect;
   final Color overlayColor;
+  final double pulseValue;
 
-  const _CutoutPainter({
+  const _SpotlightCutoutPainter({
     required this.targetRect,
     required this.overlayColor,
+    required this.pulseValue,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final backgroundPath = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+    final bgPath = Path()..addRect(Offset.zero & size);
 
     if (targetRect == null) {
-      canvas.drawPath(backgroundPath, Paint()..color = overlayColor);
+      canvas.drawPath(bgPath, Paint()..color = overlayColor);
       return;
     }
 
-    final paddedRect = targetRect!.inflate(6);
-    final cutoutPath = Path()
-      ..addRRect(RRect.fromRectAndRadius(paddedRect, const Radius.circular(16)));
+    final paddedRect = targetRect!.inflate(8);
+    final rrect = RRect.fromRectAndRadius(paddedRect, const Radius.circular(16));
+    final cutoutPath = Path()..addRRect(rrect);
 
-    final combinedPath = Path.combine(PathOperation.difference, backgroundPath, cutoutPath);
+    final combinedPath = Path.combine(
+      PathOperation.difference,
+      bgPath,
+      cutoutPath,
+    );
+
     canvas.drawPath(combinedPath, Paint()..color = overlayColor);
 
-    // Subtle highlight border around the cut-out
-    final borderPaint = Paint()
-      ..color = AppColors.cerulean
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
+    // Softly pulsing hot pink ring
+    final pulseInflation = 4.0 + pulseValue * 6.0;
+    final outerRRect = RRect.fromRectAndRadius(
+      paddedRect.inflate(pulseInflation),
+      const Radius.circular(20),
+    );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(paddedRect, const Radius.circular(16)),
-      borderPaint,
+      outerRRect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..color = AppColors.hotPink.withValues(alpha: 0.55 - pulseValue * 0.35),
+    );
+
+    // Crisp inner hot pink spotlight border
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = AppColors.hotPink,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _CutoutPainter old) =>
-      old.targetRect != targetRect || old.overlayColor != overlayColor;
+  bool shouldRepaint(covariant _SpotlightCutoutPainter oldDelegate) {
+    return oldDelegate.targetRect != targetRect ||
+        oldDelegate.overlayColor != overlayColor ||
+        oldDelegate.pulseValue != pulseValue;
+  }
 }

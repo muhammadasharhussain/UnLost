@@ -1,37 +1,31 @@
 // lib/core/widgets/case_card.dart
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import '../../data/models/item_model.dart';
-import '../../data/models/claim_model.dart';
-import '../case_progress_logic.dart';
 import '../constants/categories.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../../data/models/item_model.dart';
+import '../case_progress_logic.dart';
 import 'case_progress.dart';
-import 'hover_color_icon.dart';
 
+/// Clean fintech mobile case card:
+/// Rounded 24px, same height, never overlapping.
+/// Found = Lime card background, black text.
+/// Lost = Black card background, white text.
+/// Includes "Case #n", category icon, title, status line, small progress bar, and "Details" white pill.
 class CaseCard extends StatefulWidget {
   final ItemModel item;
-  final List<ClaimModel> claims;
-  final ClaimModel? claimContext;
-  final String viewerId;
+  final String? viewerId;
   final bool viewerIsAdmin;
   final VoidCallback? onTap;
-
-  /// Optional content shown under the description (e.g. admin review details).
   final Widget? extra;
-
-  /// Optional action area at the bottom of the card (e.g. Approve / Reject).
   final Widget? footer;
 
   const CaseCard({
     super.key,
     required this.item,
-    this.claims = const [],
-    this.claimContext,
-    required this.viewerId,
-    required this.viewerIsAdmin,
+    this.viewerId,
+    this.viewerIsAdmin = false,
     this.onTap,
     this.extra,
     this.footer,
@@ -42,264 +36,216 @@ class CaseCard extends StatefulWidget {
 }
 
 class _CaseCardState extends State<CaseCard> {
-  bool _isHovered = false;
-  bool _isPressed = false;
+  bool _pressed = false;
+
+  IconData _getCategoryIcon(String catId) {
+    try {
+      return ItemCategories.getById(catId).icon;
+    } catch (_) {
+      return CupertinoIcons.tag;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.palette.isDark;
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
-
+    final t = context.text;
+    final isDark = context.isDarkMode;
     final isFound = widget.item.isFound;
-    final isResolved = widget.item.isResolved;
 
-    // Top color bar: Found = emerald, Lost = champagne
-    final Color topBarColor = isResolved
-        ? (dark ? AppColors.darkBorder : AppColors.lightBorder)
-        : (isFound
-            ? (dark ? AppColors.emerald : AppColors.emeraldInk)
-            : (dark ? AppColors.champagne : AppColors.champagneInk));
+    // Found cards = cream-surface with a navy outline
+    // Lost cards = navy with cream text
+    final cardBg = isFound
+        ? (isDark ? AppColors.navyRaised : AppColors.creamSurface)
+        : (isDark ? AppColors.navyRaised : AppColors.navy);
+    final primaryTextColor = isFound
+        ? (isDark ? AppColors.cream : AppColors.navy)
+        : AppColors.cream;
+    final mutedTextColor = isFound
+        ? (isDark ? AppColors.mutedLight : AppColors.muted)
+        : AppColors.mutedLight;
 
-    // Dynamic case number from id: "Case #1", "Case #2" without leading zeros
-    final String caseNumber = _formatCaseNumber(widget.item.id);
-    final String timeStr = DateFormat('MMM d, h:mm a').format(widget.item.dateTime);
+    final caseNumber = 'Case #${widget.item.id.length > 4 ? widget.item.id.substring(0, 4).toUpperCase() : widget.item.id.toUpperCase()}';
 
     final progress = progressFor(
       item: widget.item,
-      claims: widget.claims,
-      claimContext: widget.claimContext,
-      viewerId: widget.viewerId,
+      claims: const [],
+      viewerId: widget.viewerId ?? '',
       viewerIsAdmin: widget.viewerIsAdmin,
     );
 
-    final double scale = reduceMotion
-        ? 1.0
-        : (_isPressed
-            ? 0.98
-            : (_isHovered ? 1.03 : 1.0));
-
-    final Color bgColor = _isHovered
-        ? (dark ? AppColors.darkCardHover : AppColors.lightCardHover)
-        : (dark ? AppColors.darkCard : AppColors.lightCard);
-
-    final Color borderColor = _isHovered
-        ? (dark ? AppColors.emerald : AppColors.emeraldInk)
-        : (dark ? AppColors.darkBorder : AppColors.lightBorder);
-
-    final List<BoxShadow> shadows = _isHovered && !reduceMotion
-        ? [
+    return AnimatedScale(
+      scale: _pressed ? 0.98 : 1.0,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOutCubic,
+      child: Container(
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: isFound
+                ? (isDark ? AppColors.darkBorder : AppColors.navy)
+                : (isDark ? AppColors.darkBorder : Colors.transparent),
+            width: isFound ? 1.5 : 1.0,
+          ),
+          boxShadow: [
             BoxShadow(
-              color: AppColors.emerald.withValues(alpha: dark ? 0.22 : 0.12),
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
               blurRadius: 16,
-              offset: const Offset(0, 6),
+              offset: const Offset(0, 4),
             ),
-          ]
-        : const [];
-
-    return Semantics(
-      label: '${isFound ? "Found" : "Lost"} item: ${widget.item.title}, ${progress.statusText}',
-      button: true,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() {
-          _isHovered = false;
-          _isPressed = false;
-        }),
-        child: GestureDetector(
-          onTapDown: (_) => setState(() => _isPressed = true),
-          onTapUp: (_) => setState(() => _isPressed = false),
-          onTapCancel: () => setState(() => _isPressed = false),
-          onTap: widget.onTap,
-          child: AnimatedScale(
-            scale: scale,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: borderColor,
-                  width: 2.0,
-                ),
-                boxShadow: shadows,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Top colour bar
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      height: _isHovered && !reduceMotion ? 6.0 : 3.0,
-                      color: topBarColor,
-                    ),
-
-                    Expanded(
-                     child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                         Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                          // Header: Icon Box + Case Number / Category
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Outlined square icon box
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: dark ? AppColors.darkBorder : AppColors.lightBorder,
-                                    width: 1.5,
-                                  ),
-                                  color: dark ? AppColors.darkSurface : AppColors.lightSurface,
-                                ),
-                                child: Center(
-                                  child: HoverColorIcon(
-                                    icon: ItemCategories.getById(widget.item.category).icon,
-                                     size: 20,
-                                     activeColor: topBarColor,
-                                     padding: EdgeInsets.zero,
-                                  ),
-                                ),
-                              ),
-                              const Spacer(),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    caseNumber,
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.monoFontFamily,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.8,
-                                      color: topBarColor,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    widget.item.category.toUpperCase(),
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.monoFontFamily,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 0.8,
-                                      color: context.palette.textFaint,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-
-                          // Serif Title
-                          Text(
-                            widget.item.title,
-                            style: TextStyle(
-                              fontFamily: AppTheme.displayFontFamily,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              height: 1.25,
-                              color: context.palette.text,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 6),
-
-                          // Dim Description (2 lines)
-                          Text(
-                            widget.item.description,
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.35,
-                              color: context.palette.textDim,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (widget.extra != null) ...[
-                            const SizedBox(height: 12),
-                            widget.extra!,
-                          ],
-                          const SizedBox(height: 14),
-                          ],
-                         ),
-                         Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                          // Hairline Divider
-                          Divider(
-                            color: dark ? AppColors.darkBorder : AppColors.lightBorder,
-                            height: 1,
-                            thickness: 1,
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Progress tracker
-                          CaseProgressView(progress: progress),
-                          const SizedBox(height: 12),
-
-                          // Bottom Row: Tags (area, time) and Arrow
-                          Row(
-                            children: [
-                              Icon(
-                                CupertinoIcons.location_solid,
-                                size: 12,
-                                color: context.palette.textFaint,
-                              ),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  '${widget.item.area.toUpperCase()} • $timeStr',
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.monoFontFamily,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.6,
-                                    color: context.palette.textFaint,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              AnimatedSlide(
-                                offset: Offset(_isHovered && !reduceMotion ? 0.25 : 0.0, 0),
-                                duration: const Duration(milliseconds: 180),
-                                child: Icon(
-                                  CupertinoIcons.arrow_right,
-                                  size: 15,
-                                  color: _isHovered
-                                      ? (dark ? AppColors.emerald : AppColors.emeraldInk)
-                                      : context.palette.textFaint,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (widget.footer != null) ...[
-                            const SizedBox(height: 14),
-                            widget.footer!,
-                          ],
-                          ],
-                         ),
-                        ],
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (h) => setState(() => _pressed = h),
+            borderRadius: BorderRadius.circular(24),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Top row: Category icon badge + Found/Lost pill + Case #
+                  Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: isFound
+                              ? Colors.black.withValues(alpha: 0.1)
+                              : Colors.white.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          _getCategoryIcon(widget.item.category),
+                          size: 16,
+                          color: primaryTextColor,
+                        ),
                       ),
-                     ),
-                    ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isFound
+                              ? AppColors.navy
+                              : AppColors.hotPink,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          isFound ? 'FOUND' : 'LOST',
+                          style: TextStyle(
+                            fontFamily: AppText.monoFamily,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            color: isFound ? AppColors.creamSurface : AppColors.onPink,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        caseNumber,
+                        style: TextStyle(
+                          fontFamily: AppText.monoFamily,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: mutedTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Title (H3 bold)
+                  Text(
+                    widget.item.title,
+                    style: t.h3.copyWith(color: primaryTextColor),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Location and time meta line
+                  Row(
+                    children: [
+                      Icon(
+                        CupertinoIcons.location,
+                        size: 13,
+                        color: mutedTextColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          widget.item.area,
+                          style: t.small.copyWith(color: mutedTextColor),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  if (widget.extra != null) ...[
+                    const SizedBox(height: 8),
+                    widget.extra!,
                   ],
-                ),
+
+                  const SizedBox(height: 12),
+
+                  // Progress bar
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 28),
+                    child: CaseProgressView(
+                      progress: progress,
+                      item: widget.item,
+                      compact: true,
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // Bottom action row: Status info + "Details" white pill button
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        widget.item.status.replaceAll('_', ' ').toUpperCase(),
+                        style: TextStyle(
+                          fontFamily: AppText.monoFamily,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: mutedTextColor,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isFound ? AppColors.navy : AppColors.creamSurface,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          'Details',
+                          style: TextStyle(
+                            fontFamily: AppText.bodyFamily,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isFound ? AppColors.creamSurface : AppColors.navy,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  if (widget.footer != null) ...[
+                    const SizedBox(height: 10),
+                    widget.footer!,
+                  ],
+                ],
               ),
             ),
           ),
@@ -307,15 +253,4 @@ class _CaseCardState extends State<CaseCard> {
       ),
     );
   }
-
-  String _formatCaseNumber(String id) {
-    final digits = id.replaceAll(RegExp(r'\D'), '');
-    if (digits.isEmpty) {
-      final code = (id.hashCode.abs() % 100) + 1;
-      return 'Case #$code';
-    }
-    final num = int.tryParse(digits) ?? 1;
-    return 'Case #$num';
-  }
 }
-

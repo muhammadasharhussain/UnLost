@@ -11,6 +11,7 @@ class ChatProvider extends ChangeNotifier {
   String? _errorMessage;
 
   List<ChatMessageModel> get messages => _messages;
+  List<ChatMessageModel> messagesFor(String claimId) => _messages;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 

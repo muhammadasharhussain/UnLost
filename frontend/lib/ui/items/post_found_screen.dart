@@ -1,20 +1,26 @@
 // lib/ui/items/post_found_screen.dart
+//
+// POST FOUND SCREEN — ORDERED MOBILE SECTIONS:
+// Full-screen step-by-step flow (Step 1 of 3 with top progress bar):
+// - Step 1: Category & Found Item Title (What)
+// - Step 2: Campus Location & Date Found (Where & When)
+// - Step 3: Secret Ownership Verification Answers (Verification & Post)
+// Sticky Next / Submit button at bottom.
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/categories.dart';
 import '../../core/matching/case_recommender.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_backdrop.dart';
 import '../../core/widgets/case_card.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/custom_text_field.dart';
 import '../../core/widgets/section_panel.dart';
 import '../../data/models/item_model.dart';
-import '../../providers/auth_provider.dart';
 import '../../providers/items_provider.dart';
 import 'item_detail_screen.dart';
 
@@ -59,7 +65,6 @@ class _PostFoundScreenState extends State<PostFoundScreen> {
     _selectedCategory = widget.initialCategory ?? ItemCategories.all.first.id;
     _selectedArea = widget.initialArea ?? AppConstants.campusAreas.first;
     _selectedDate = DateTime.now();
-
     if (widget.initialTitle != null) {
       _titleController.text = widget.initialTitle!;
     }
@@ -67,466 +72,386 @@ class _PostFoundScreenState extends State<PostFoundScreen> {
 
   @override
   void dispose() {
+    _otherAreaController.dispose();
     _titleController.dispose();
     _descriptionController.dispose();
-    _otherAreaController.dispose();
     _answer1Controller.dispose();
     _answer2Controller.dispose();
     super.dispose();
   }
 
-  List<String> get _currentQuestions {
-    return ItemCategories.getQuestionsForCategory(_selectedCategory);
-  }
-
-  Future<void> _pickCustomDate() async {
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime.now().subtract(const Duration(days: 30)),
-      lastDate: DateTime.now(),
-    );
-    if (pickedDate == null || !mounted) return;
-    setState(() {
-      _selectedDate = pickedDate;
-      _dateOption = 'other';
-    });
-  }
-
-  void _setDateOption(String opt) {
-    setState(() {
-      _dateOption = opt;
-      if (opt == 'today') {
-        _selectedDate = DateTime.now();
-      } else if (opt == 'yesterday') {
-        _selectedDate = DateTime.now().subtract(const Duration(days: 1));
-      }
-    });
-  }
-
-  Future<void> _submitForm() async {
-    if (_titleController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter an item name')),
-      );
-      return;
-    }
-    if (_answer1Controller.text.trim().isEmpty || _answer2Controller.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please answer both verification questions')),
-      );
-      return;
-    }
-
+  Future<void> _submitFoundReport() async {
     setState(() => _isSubmitting = true);
-
-    final finalArea = _isOtherArea && _otherAreaController.text.trim().isNotEmpty
+    final area = _isOtherArea
         ? _otherAreaController.text.trim()
         : _selectedArea;
 
-    final itemsProv = context.read<ItemsProvider>();
-    final item = await itemsProv.postFoundItem(
-      title: _titleController.text.trim(),
-      category: _selectedCategory,
-      description: _descriptionController.text.trim(),
-      area: finalArea,
-      dateTime: _selectedDate,
-      hiddenFields: [
-        _answer1Controller.text.trim(),
-        _answer2Controller.text.trim(),
-      ],
-    );
+    final item = await context.read<ItemsProvider>().reportFound(
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          category: _selectedCategory,
+          area: area,
+          dateTime: _selectedDate,
+          hiddenFields: [
+            _answer1Controller.text.trim(),
+            _answer2Controller.text.trim(),
+          ],
+        );
 
+    if (!mounted) return;
     setState(() => _isSubmitting = false);
 
-    if (item != null && mounted) {
-      _showSubmittedWithMatches(item);
+    if (item != null) {
+      final itemsProv = context.read<ItemsProvider>();
+      final lostItems =
+          itemsProv.items.where((i) => !i.isFound && i.isApproved).toList();
+      final matches = CaseRecommender.findPotentialMatches(item, lostItems)
+          .map((r) => r.item)
+          .toList();
+
+      if (matches.isNotEmpty) {
+        _showMatchBottomSheet(item, matches);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Found report submitted for admin verification!'),
+            duration: Duration(seconds: 3),
+          ),
+        );
+        Navigator.pop(context);
+      }
     }
   }
 
-  void _showSubmittedWithMatches(ItemModel postedItem) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final itemsProv = context.read<ItemsProvider>();
-    final auth = context.read<AuthProvider>();
-    final viewerId = auth.currentUser?.id ?? '';
-    final isAdmin = auth.currentUser?.isAdmin == true;
-
-    final recs = CaseRecommender.recommend(postedItem, itemsProv.items);
-
+  void _showMatchBottomSheet(ItemModel foundItem, List<ItemModel> matches) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-        ),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkCard : AppColors.lightCard,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-            width: 1.5,
+      builder: (ctx) {
+        final t = ctx.text;
+        final isDark = ctx.isDarkMode;
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.indigoRaised : AppColors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
-        ),
-        child: SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 12),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.emerald.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.check_circle_outline_rounded,
-                  size: 32,
-                  color: isDark ? AppColors.emerald : AppColors.emeraldInk,
-                ),
-              ),
-              const SizedBox(height: 12),
+              Text('Matching Lost Reports Found!', style: t.h2),
+              const SizedBox(height: 6),
               Text(
-                'Found Item Posted!',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  'Sent to campus admin for approval. Potential lost reports matching this item:',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                  ),
-                ),
+                'Students reported missing items that match what you found.',
+                style: t.smallMuted,
               ),
               const SizedBox(height: 16),
-              if (recs.isNotEmpty)
-                Flexible(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    shrinkWrap: true,
-                    itemCount: recs.length,
-                    itemBuilder: (context, idx) {
-                      final match = recs[idx].item;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: CaseCard(
-                          item: match,
-                          viewerId: viewerId,
-                          viewerIsAdmin: isAdmin,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ItemDetailScreen(itemId: match.id),
-                              ),
-                            );
-                          },
+              for (final match in matches.take(2))
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: CaseCard(
+                    item: match,
+                    viewerId: foundItem.posterId,
+                    viewerIsAdmin: false,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ItemDetailScreen(itemId: match.id),
                         ),
                       );
                     },
                   ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'No direct lost reports found yet. The item will be displayed on the feed once approved.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    ),
-                  ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: CustomButton(
-                  text: 'Done',
-                  variant: ButtonVariant.primary,
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    Navigator.pop(context);
-                  },
-                ),
+              CustomButton(
+                text: 'Done',
+                variant: ButtonVariant.primary,
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  Navigator.pop(context);
+                },
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final t = context.text;
     final isDark = context.isDarkMode;
-    final questions = _currentQuestions;
+    final p = context.palette;
 
-    return AppBackdrop(
-      child: Scaffold(
+    final config = ItemCategories.getById(_selectedCategory);
+    final q1 = config.questions.isNotEmpty ? config.questions[0] : 'Identifying features';
+    final q2 = config.questions.length > 1 ? config.questions[1] : 'Serial number / brand';
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: Text('Report Found Item', style: t.h3),
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const Text('I found something'),
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back_ios_new_rounded, color: p.text, size: 20),
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(CupertinoIcons.arrow_left),
+          onPressed: () {
+            if (_step > 1) {
+              setState(() => _step--);
+            } else {
+              Navigator.pop(context);
+            }
+          },
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.navyDeep : AppColors.creamSurface,
+            border: Border(top: BorderSide(color: p.hairline)),
+          ),
+          child: CustomButton(
+            text: _step == 3
+                ? (_isSubmitting ? 'Submitting...' : 'Submit Found Report')
+                : 'Continue',
+            variant: ButtonVariant.primary,
+            isLoading: _isSubmitting,
             onPressed: () {
-              if (_step > 1) {
-                setState(() => _step--);
+              HapticFeedback.lightImpact();
+              if (_step == 1) {
+                if (_titleController.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Please enter an item name')),
+                  );
+                  return;
+                }
+                setState(() => _step = 2);
+              } else if (_step == 2) {
+                setState(() => _step = 3);
               } else {
-                Navigator.pop(context);
+                _submitFoundReport();
               }
             },
           ),
         ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              // Step progress header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(top: 8, bottom: 24),
+          children: [
+            // Step progress bar (Step 1 of 3)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('STEP $_step OF 3', style: t.eyebrowPink),
+                      Text(
+                        _step == 1
+                            ? 'What was found?'
+                            : (_step == 2 ? 'Where & when?' : 'Secret Proof'),
+                        style: t.captionDim,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: _step / 3.0,
+                      minHeight: 6,
+                      backgroundColor: isDark
+                          ? AppColors.navyRaised
+                          : AppColors.creamRow,
+                      valueColor: const AlwaysStoppedAnimation(AppColors.hotPink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── STEP 1: WHAT WAS FOUND? ───────────────────────────────────
+            if (_step == 1) ...[
+              SectionPanel(
+                title: 'Item Category',
+                subtitle: 'Select the matching campus category',
+                revealIndex: 0,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final cat in ItemCategories.all)
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedCategory = cat.id);
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _selectedCategory == cat.id
+                                ? (isDark ? AppColors.creamSurface : AppColors.navy)
+                                : (isDark
+                                    ? AppColors.navyRaised
+                                    : AppColors.creamRow),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _selectedCategory == cat.id
+                                  ? (isDark ? AppColors.creamSurface : AppColors.navy)
+                                  : p.hairline,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                cat.icon,
+                                size: 14,
+                                color: _selectedCategory == cat.id
+                                    ? (isDark ? AppColors.navy : AppColors.creamSurface)
+                                    : p.text,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                cat.name,
+                                style: _selectedCategory == cat.id
+                                    ? t.captionDim.copyWith(
+                                        color: isDark ? AppColors.navy : AppColors.creamSurface,
+                                        fontWeight: FontWeight.w700,
+                                      )
+                                    : t.captionDim,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SectionPanel(
+                title: 'Found Item Title',
+                subtitle: 'Give a brief title (e.g. HydroFlask, Car Keys)',
+                revealIndex: 1,
+                child: CustomTextField(
+                  controller: _titleController,
+                  hintText: 'Enter found item title...',
+                ),
+              ),
+            ],
+
+            // ── STEP 2: WHERE & WHEN? ─────────────────────────────────────
+            if (_step == 2) ...[
+              SectionPanel(
+                title: 'Campus Area Found',
+                subtitle: 'Where on campus did you pick up this item?',
+                revealIndex: 0,
+                child: Column(
+                  children: [
+                    for (final area in AppConstants.campusAreas)
+                      RadioListTile<String>(
+                        title: Text(area, style: t.body),
+                        value: area,
+                        groupValue: _selectedArea,
+                        activeColor: AppColors.mint,
+                        onChanged: (val) {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _selectedArea = val!;
+                            _isOtherArea = false;
+                          });
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              SectionPanel(
+                title: 'When was it found?',
+                revealIndex: 1,
                 child: Row(
                   children: [
-                    Text(
-                      'Step $_step of 3',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? AppColors.coral : AppColors.coralInk,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: _step / 3.0,
-                          backgroundColor: p.hairline,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            isDark ? AppColors.coral : AppColors.coralInk,
-                          ),
-                          minHeight: 6,
-                        ),
+                      child: CupertinoSegmentedControl<String>(
+                        children: const {
+                          'today': Padding(
+                              padding: EdgeInsets.all(8), child: Text('Today')),
+                          'yesterday': Padding(
+                              padding: EdgeInsets.all(8),
+                              child: Text('Yesterday')),
+                        },
+                        groupValue: _dateOption,
+                        selectedColor: isDark ? AppColors.creamSurface : AppColors.navy,
+                        borderColor: p.hairline,
+                        onValueChanged: (val) {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _dateOption = val;
+                            if (val == 'today') {
+                              _selectedDate = DateTime.now();
+                            } else {
+                              _selectedDate = DateTime.now()
+                                  .subtract(const Duration(days: 1));
+                            }
+                          });
+                        },
                       ),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: Form(
-                  key: _formKey,
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    children: [
-                      if (_step == 1) ...[
-                        // Step 1: Category & Name
-                        SectionPanel(
-                          title: '1. What did you find?',
-                          subtitle: 'Pick the category to set appropriate verification questions',
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: ItemCategories.all.map((cat) {
-                              final sel = _selectedCategory == cat.id;
-                              return ChoiceChip(
-                                label: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(cat.icon, size: 16),
-                                    const SizedBox(width: 6),
-                                    Text(cat.name),
-                                  ],
-                                ),
-                                selected: sel,
-                                onSelected: (_) =>
-                                    setState(() => _selectedCategory = cat.id),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                        SectionPanel(
-                          title: 'Item title',
-                          subtitle: 'e.g. Silver AirPods Case, Black Leather Wallet',
-                          child: CustomTextField(
-                            controller: _titleController,
-                            hintText: 'What did you find?',
-                            prefixIcon: const Icon(CupertinoIcons.tag, size: 18),
-                          ),
-                        ),
-                      ] else if (_step == 2) ...[
-                        // Step 2: Where & When
-                        SectionPanel(
-                          title: '2. Where did you find it?',
-                          subtitle: 'Pick campus place or specify location',
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  ...AppConstants.campusAreas.map((area) {
-                                    final sel = !_isOtherArea && _selectedArea == area;
-                                    return ChoiceChip(
-                                      label: Text(area),
-                                      selected: sel,
-                                      onSelected: (_) => setState(() {
-                                        _selectedArea = area;
-                                        _isOtherArea = false;
-                                      }),
-                                    );
-                                  }),
-                                  ChoiceChip(
-                                    label: const Text('Other spot...'),
-                                    selected: _isOtherArea,
-                                    onSelected: (_) => setState(() => _isOtherArea = true),
-                                  ),
-                                ],
-                              ),
-                              if (_isOtherArea) ...[
-                                const SizedBox(height: 12),
-                                CustomTextField(
-                                  controller: _otherAreaController,
-                                  hintText: 'Specific desk, bench or area',
-                                  prefixIcon: const Icon(CupertinoIcons.location, size: 18),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        SectionPanel(
-                          title: 'When was it found?',
-                          subtitle: 'Select date',
-                          child: Row(
-                            children: [
-                              ChoiceChip(
-                                label: const Text('Today'),
-                                selected: _dateOption == 'today',
-                                onSelected: (_) => _setDateOption('today'),
-                              ),
-                              const SizedBox(width: 8),
-                              ChoiceChip(
-                                label: const Text('Yesterday'),
-                                selected: _dateOption == 'yesterday',
-                                onSelected: (_) => _setDateOption('yesterday'),
-                              ),
-                              const SizedBox(width: 8),
-                              ChoiceChip(
-                                label: Text(
-                                  _dateOption == 'other'
-                                      ? DateFormat('MMM d').format(_selectedDate)
-                                      : 'Pick date',
-                                ),
-                                selected: _dateOption == 'other',
-                                onSelected: (_) => _pickCustomDate(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else ...[
-                        // Step 3: Verification Questions & Details
-                        SectionPanel(
-                          title: '3. Private Verification Questions',
-                          subtitle:
-                              'Answers stay hidden. Admins use these to verify real owners.',
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                questions[0],
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.text,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              CustomTextField(
-                                controller: _answer1Controller,
-                                hintText: 'Your secret answer',
-                                prefixIcon: const Icon(CupertinoIcons.lock, size: 18),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                questions[1],
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.text,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              CustomTextField(
-                                controller: _answer2Controller,
-                                hintText: 'Your secret answer',
-                                prefixIcon: const Icon(CupertinoIcons.lock, size: 18),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SectionPanel(
-                          title: 'Optional note to admin',
-                          subtitle: 'Safe place where item is kept (e.g. Reception desk)',
-                          child: CustomTextField(
-                            controller: _descriptionController,
-                            hintText: 'Where the item is currently kept',
-                            maxLines: 2,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+            ],
+
+            // ── STEP 3: SECRET VERIFICATION ANSWERS ───────────────────────
+            if (_step == 3) ...[
+              SectionPanel(
+                title: 'Secret Verification Proof',
+                subtitle:
+                    'Keep these private. Claimants will answer these questions to prove ownership.',
+                icon: CupertinoIcons.lock_shield_fill,
+                revealIndex: 0,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Question 1: $q1', style: t.bodyStrong),
+                    const SizedBox(height: 6),
+                    CustomTextField(
+                      controller: _answer1Controller,
+                      hintText: 'Enter secret answer 1...',
+                    ),
+                    const SizedBox(height: 14),
+                    Text('Question 2: $q2', style: t.bodyStrong),
+                    const SizedBox(height: 6),
+                    CustomTextField(
+                      controller: _answer2Controller,
+                      hintText: 'Enter secret answer 2...',
+                    ),
+                  ],
                 ),
               ),
-              // Bottom action bar: Single primary button
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: _step < 3
-                    ? CustomButton(
-                        text: 'Continue',
-                        variant: ButtonVariant.primary,
-                        onPressed: () {
-                          if (_step == 1 && _titleController.text.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Please enter an item name')),
-                            );
-                            return;
-                          }
-                          setState(() => _step++);
-                        },
-                      )
-                    : CustomButton(
-                        text: 'Post Found Report',
-                        isLoading: _isSubmitting,
-                        variant: ButtonVariant.primary,
-                        onPressed: _submitForm,
-                      ),
+              SectionPanel(
+                title: 'Public Description',
+                subtitle:
+                    'Do NOT reveal the secret answers above in the public description.',
+                revealIndex: 1,
+                child: CustomTextField(
+                  controller: _descriptionController,
+                  hintText: 'Enter general appearance and where to meet...',
+                  maxLines: 3,
+                ),
               ),
             ],
-          ),
+          ],
         ),
       ),
     );

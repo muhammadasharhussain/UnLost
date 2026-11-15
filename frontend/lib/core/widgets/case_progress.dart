@@ -6,8 +6,15 @@ import '../theme/app_theme.dart';
 
 class CaseProgressView extends StatefulWidget {
   final CaseProgress progress;
+  final dynamic item;
+  final bool compact;
 
-  const CaseProgressView({super.key, required this.progress});
+  const CaseProgressView({
+    super.key,
+    required this.progress,
+    this.item,
+    this.compact = false,
+  });
 
   @override
   State<CaseProgressView> createState() => _CaseProgressViewState();
@@ -38,14 +45,6 @@ class _CaseProgressViewState extends State<CaseProgressView>
   }
 
   void _showHowItWorksSheet(BuildContext context, UnlostPalette p, bool dark) {
-    // 7 canonical stages explained:
-    // 1. Posted: Item submitted to UnLost
-    // 2. Admin review: Admin checks the post is genuine
-    // 3. Claim or Found: A student claims the item or finder posts a match
-    // 4. Admin verifies answers: Admin verifies the security answers
-    // 5. Owner/finder confirms: Owner or finder approves the match
-    // 6. Handover (pickup code): High-value items receive a 6-digit code
-    // 7. Returned: Handover complete, case closed
     final stages = [
       (
         title: 'Posted',
@@ -91,7 +90,6 @@ class _CaseProgressViewState extends State<CaseProgressView>
       ),
     ];
 
-    // Determine current stage index in stages list based on current active step
     final currentStep = widget.progress.steps.firstWhere(
       (s) => s.state == StepState.current,
       orElse: () => widget.progress.steps.last,
@@ -109,9 +107,10 @@ class _CaseProgressViewState extends State<CaseProgressView>
       activeStageIndex = stages.length - 1;
     }
 
-    final cardBg = dark ? AppColors.darkCard : AppColors.lightCard;
-    final border = dark ? AppColors.darkBorder : AppColors.lightBorder;
-    final emerald = dark ? AppColors.emerald : AppColors.emeraldInk;
+    final cardBg = dark ? AppColors.darkCard : AppColors.creamSurface;
+    final border = dark ? AppColors.darkBorder : AppColors.creamBorder;
+    final stageAccent = dark ? AppColors.hotPink : AppColors.pinkInk;
+    final t = AppText(p);
 
     showModalBottomSheet(
       context: context,
@@ -130,8 +129,7 @@ class _CaseProgressViewState extends State<CaseProgressView>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Drag handle
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Center(
                 child: Container(
                   width: 36,
@@ -142,9 +140,7 @@ class _CaseProgressViewState extends State<CaseProgressView>
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
-
-              // Title Header
+              const SizedBox(height: 16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Row(
@@ -152,35 +148,29 @@ class _CaseProgressViewState extends State<CaseProgressView>
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: emerald.withValues(alpha: 0.15),
+                        color: stageAccent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.help_outline_rounded, color: emerald, size: 20),
+                      child: Icon(
+                        Icons.help_outline_rounded,
+                        color: stageAccent,
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'How It Works',
-                          style: TextStyle(
-                            fontFamily: AppTheme.displayFontFamily,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: p.text,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('How it works', style: t.h3),
+                          const SizedBox(height: 4),
+                          Text(
+                            '7 VERIFICATION STAGES',
+                            style: t.eyebrow,
                           ),
-                        ),
-                        Text(
-                          '7 Verification Stages from Report to Return',
-                          style: TextStyle(
-                            fontFamily: AppTheme.monoFontFamily,
-                            fontSize: 10,
-                            color: p.textFaint,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    const Spacer(),
                     IconButton(
                       icon: Icon(Icons.close_rounded, color: p.textDim, size: 20),
                       onPressed: () => Navigator.of(ctx).pop(),
@@ -188,34 +178,35 @@ class _CaseProgressViewState extends State<CaseProgressView>
                   ],
                 ),
               ),
-              const Divider(height: 20),
-
-              // List of stages
+              const Divider(height: 24),
               Flexible(
                 child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                   shrinkWrap: true,
                   itemCount: stages.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 10),
+                  separatorBuilder: (context, index) => const SizedBox(height: 8),
                   itemBuilder: (context, idx) {
                     final item = stages[idx];
                     final isHere = idx == activeStageIndex;
                     final isDone = idx < activeStageIndex;
 
                     final itemBorderColor = isHere
-                        ? emerald
+                        ? stageAccent
                         : (isDone ? border : border.withValues(alpha: 0.5));
 
                     final itemBg = isHere
-                        ? emerald.withValues(alpha: dark ? 0.12 : 0.08)
+                        ? stageAccent.withValues(alpha: dark ? 0.12 : 0.08)
                         : (dark ? AppColors.darkSurface : AppColors.lightSurface);
 
                     return Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: itemBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: itemBorderColor, width: isHere ? 1.5 : 1.0),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: itemBorderColor,
+                          width: isHere ? 1.5 : 1.0,
+                        ),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,15 +217,17 @@ class _CaseProgressViewState extends State<CaseProgressView>
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: isHere
-                                  ? emerald
-                                  : (isDone ? emerald.withValues(alpha: 0.2) : border.withValues(alpha: 0.3)),
+                                  ? stageAccent
+                                  : (isDone
+                                      ? stageAccent.withValues(alpha: 0.2)
+                                      : border.withValues(alpha: 0.3)),
                             ),
                             child: Icon(
                               item.icon,
-                              size: 16,
+                              size: 18,
                               color: isHere
-                                  ? (dark ? AppColors.onEmerald : Colors.white)
-                                  : (isDone ? emerald : p.textFaint),
+                                  ? (dark ? AppColors.onPink : AppColors.cream)
+                                  : (isDone ? stageAccent : p.textFaint),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -242,46 +235,42 @@ class _CaseProgressViewState extends State<CaseProgressView>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     Text(
                                       '${idx + 1}. ${item.title}',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: isHere ? (dark ? AppColors.emerald : AppColors.emeraldInk) : p.text,
+                                      style: t.smallStrong.copyWith(
+                                        color: isHere ? stageAccent : p.text,
                                       ),
                                     ),
-                                    if (isHere) ...[
-                                      const SizedBox(width: 8),
+                                    if (isHere)
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
                                         decoration: BoxDecoration(
-                                          color: (dark ? AppColors.coral : AppColors.coralInk).withValues(alpha: dark ? 0.25 : 0.20),
+                                          color: (dark
+                                                  ? AppColors.hotPink
+                                                  : AppColors.pinkInk)
+                                              .withValues(
+                                                  alpha: dark ? 0.25 : 0.18),
                                           borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Text(
                                           'YOU ARE HERE',
-                                          style: TextStyle(
-                                            fontFamily: AppTheme.monoFontFamily,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w800,
-                                            color: dark ? AppColors.coral : AppColors.coralInk,
-                                            letterSpacing: 0.6,
-                                          ),
+                                          style: t.eyebrowPink,
                                         ),
                                       ),
-                                    ],
                                   ],
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 8),
                                 Text(
                                   item.desc,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.35,
-                                    color: p.textDim,
-                                  ),
+                                  style: t.smallMuted,
                                 ),
                               ],
                             ),
@@ -301,19 +290,20 @@ class _CaseProgressViewState extends State<CaseProgressView>
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.palette.isDark;
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final p = context.palette;
+    final t = context.text;
+    final dark = p.isDark;
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-    final doneColor = dark ? AppColors.emerald : AppColors.emeraldInk;
-    final currentColor = dark ? AppColors.champagne : AppColors.champagneInk;
-    final pendingColor = dark ? AppColors.darkBorder : AppColors.lightBorder;
+    final doneColor = dark ? AppColors.hotPink : AppColors.pinkInk;
+    final currentColor = dark ? AppColors.cream : AppColors.navy;
+    final pendingColor = p.hairline;
     final errorColor = dark ? AppColors.error : AppColors.errorInk;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Segmented bar with tooltips and Semantics
         Row(
           children: widget.progress.steps.map((step) {
             Color segColor;
@@ -350,21 +340,17 @@ class _CaseProgressViewState extends State<CaseProgressView>
                         ? AnimatedBuilder(
                             animation: _pulseAnimation,
                             builder: (context, _) => Container(
-                              height: 4.0,
+                              height: 3.5,
                               decoration: BoxDecoration(
-                                color: segColor.withValues(alpha: _pulseAnimation.value),
+                                color: segColor.withValues(
+                                  alpha: _pulseAnimation.value,
+                                ),
                                 borderRadius: BorderRadius.circular(2),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: segColor.withValues(alpha: 0.4),
-                                    blurRadius: 4,
-                                  ),
-                                ],
                               ),
                             ),
                           )
                         : Container(
-                            height: 4.0,
+                            height: 3.5,
                             decoration: BoxDecoration(
                               color: segColor,
                               borderRadius: BorderRadius.circular(2),
@@ -376,42 +362,34 @@ class _CaseProgressViewState extends State<CaseProgressView>
             );
           }).toList(),
         ),
-        const SizedBox(height: 6),
-        // One line of plain text stating status & action + "?" button
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(
               child: Text(
                 widget.progress.statusText,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
+                style: t.smallMuted.copyWith(
                   color: widget.progress.isRejected
                       ? (dark ? AppColors.error : AppColors.errorInk)
-                      : context.palette.textDim,
+                      : p.textDim,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Semantics(
               button: true,
               label: 'How it works: explanation of case stages',
               child: InkWell(
-                onTap: () => _showHowItWorksSheet(context, context.palette, dark),
+                onTap: () => _showHowItWorksSheet(context, p, dark),
                 borderRadius: BorderRadius.circular(10),
                 child: Padding(
                   padding: const EdgeInsets.all(2.0),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.help_outline_rounded,
-                        size: 14,
-                        color: dark ? AppColors.coral : AppColors.coralInk,
-                      ),
-                    ],
+                  child: Icon(
+                    Icons.help_outline_rounded,
+                    size: 16,
+                    color: dark ? AppColors.mint : AppColors.mintInk,
                   ),
                 ),
               ),

@@ -147,4 +147,21 @@ class ItemCategories {
     );
     return cat.isHighValue;
   }
+
+  static String getVerificationQuestion1(String categoryIdOrName) {
+    final q = getQuestionsForCategory(categoryIdOrName);
+    return q.isNotEmpty ? q[0] : 'Describe unique identifying features:';
+  }
+
+  static String getVerificationQuestion2(String categoryIdOrName) {
+    final q = getQuestionsForCategory(categoryIdOrName);
+    return q.length > 1 ? q[1] : 'Describe any private contents or markings:';
+  }
+}
+
+// Alias for backwards compatibility
+class AppCategories {
+  static List<CategoryConfig> get list => ItemCategories.all;
+  static String getVerificationQuestion1(String cat) => ItemCategories.getVerificationQuestion1(cat);
+  static String getVerificationQuestion2(String cat) => ItemCategories.getVerificationQuestion2(cat);
 }

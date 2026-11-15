@@ -1,8 +1,14 @@
 // lib/ui/auth/splash_gate_screen.dart
+//
+// SPLASH GATE SCREEN — ORDERED MOBILE SECTIONS:
+// 1. Centered brand wordmark and loading indicator
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_backdrop.dart';
 import '../../core/widgets/unlost_wordmark.dart';
 import '../../providers/auth_provider.dart';
 import '../home/main_shell_screen.dart';
@@ -40,29 +46,31 @@ class _SplashGateScreenState extends State<SplashGateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.text;
 
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const UnlostWordmark(
-              fontSize: 52,
-              animate: true,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'Lost it. Report it. Get it back.',
-              style: TextStyle(
-                fontFamily: AppTheme.monoFontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.8,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+    return AppBackdrop(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const UnlostWordmark(
+                fontSize: 40,
+                showIcon: true,
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              Text(
+                'Campus Lost & Found',
+                style: t.smallMuted,
+              ),
+              const SizedBox(height: 24),
+              const CupertinoActivityIndicator(
+                color: AppColors.hotPink,
+                radius: 12,
+              ),
+            ],
+          ),
         ),
       ),
     );

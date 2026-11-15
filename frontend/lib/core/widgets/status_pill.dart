@@ -2,6 +2,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 class StatusPill extends StatelessWidget {
   final String status;
@@ -18,6 +19,7 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    final t = context.text;
     Color bg;
     Color fg;
     IconData icon;
@@ -28,56 +30,56 @@ class StatusPill extends StatelessWidget {
         bg = AppColors.warningBg;
         fg = AppColors.warning;
         icon = CupertinoIcons.hourglass;
-        label = customLabel ?? 'Under Review';
+        label = customLabel ?? 'Under review';
         break;
       case 'awaiting_admin':
         bg = AppColors.infoBg;
         fg = AppColors.info;
-        icon = CupertinoIcons.shield_lefthalf_fill;
-        label = customLabel ?? 'Awaiting Admin';
+        icon = CupertinoIcons.shield;
+        label = customLabel ?? 'Awaiting admin';
         break;
       case 'passed_to_finder':
         bg = AppColors.infoBg;
         fg = AppColors.info;
         icon = CupertinoIcons.person_crop_circle_badge_checkmark;
-        label = customLabel ?? 'Passed to Finder';
+        label = customLabel ?? 'Passed to finder';
         break;
       case 'active':
       case 'approved':
         bg = AppColors.successBg;
         fg = AppColors.success;
-        icon = CupertinoIcons.checkmark_circle_fill;
+        icon = CupertinoIcons.checkmark_circle;
         label = customLabel ?? 'Approved';
         break;
       case 'claim_pending':
-        bg = AppColors.purpleBg;
-        fg = AppColors.purple;
+        bg = AppColors.infoBg;
+        fg = AppColors.info;
         icon = CupertinoIcons.doc_text_search;
-        label = customLabel ?? 'Claim in Review';
+        label = customLabel ?? 'Claim in review';
         break;
       case 'handover_pending':
-        bg = const Color(0x1AF97316);
-        fg = const Color(0xFFEA580C);
-        icon = CupertinoIcons.lock_shield_fill;
-        label = customLabel ?? 'Handover Pending';
+        bg = AppColors.warningBg;
+        fg = AppColors.warning;
+        icon = CupertinoIcons.lock_shield;
+        label = customLabel ?? 'Handover pending';
         break;
       case 'resolved':
         bg = AppColors.successBg;
         fg = AppColors.success;
         icon = CupertinoIcons.check_mark_circled;
-        label = customLabel ?? 'Returned / Resolved';
+        label = customLabel ?? 'Returned';
         break;
       case 'rejected':
         bg = AppColors.errorBg;
         fg = AppColors.error;
-        icon = CupertinoIcons.xmark_circle_fill;
+        icon = CupertinoIcons.xmark_circle;
         label = customLabel ?? 'Rejected';
         break;
       case 'rejected_fake':
         bg = AppColors.errorBg;
         fg = AppColors.error;
-        icon = CupertinoIcons.exclamationmark_triangle_fill;
-        label = customLabel ?? 'Flagged as Fake';
+        icon = CupertinoIcons.exclamationmark_triangle;
+        label = customLabel ?? 'Flagged fake';
         break;
       default:
         bg = brightness == Brightness.dark
@@ -95,8 +97,8 @@ class StatusPill extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 8 : 10,
-        vertical: isCompact ? 4 : 5,
+        horizontal: isCompact ? 8 : 12,
+        vertical: 6,
       ),
       decoration: BoxDecoration(
         color: bg,
@@ -106,15 +108,14 @@ class StatusPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: isCompact ? 12 : 14, color: fg),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: fg,
-              fontSize: isCompact ? 11 : 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.1,
+          Icon(icon, size: 16, color: fg),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.eyebrow.copyWith(color: fg),
             ),
           ),
         ],

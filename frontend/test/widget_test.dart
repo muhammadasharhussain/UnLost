@@ -44,9 +44,9 @@ void main() {
 
     expect(find.byType(UnlostApp), findsOneWidget);
 
-    // Use pump instead of pumpAndSettle: the pulse AnimationController in
-    // CaseProgressView repeats indefinitely, so pumpAndSettle never settles.
-    await tester.pump(const Duration(seconds: 2));
+    // Pump through stagger delay and animation
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(UnlostApp), findsOneWidget);
   });

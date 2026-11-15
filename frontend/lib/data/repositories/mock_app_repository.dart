@@ -21,6 +21,7 @@ class MockAppRepository implements AppRepository {
   UserModel? _currentUser;
 
   bool _simulateErrors = false;
+  final bool delayEnabled;
 
   @override
   bool get simulateErrors => _simulateErrors;
@@ -30,7 +31,7 @@ class MockAppRepository implements AppRepository {
     _simulateErrors = value;
   }
 
-  MockAppRepository() {
+  MockAppRepository({this.delayEnabled = true}) {
     _users = List.from(SeedData.initialUsers);
     _items = List.from(SeedData.initialItems);
     _claims = List.from(SeedData.initialClaims);
@@ -70,6 +71,7 @@ class MockAppRepository implements AppRepository {
   }
 
   Future<void> _simulateDelay() async {
+    if (!delayEnabled) return;
     final ms = 400 + _random.nextInt(450); // 400ms - 850ms
     await Future.delayed(Duration(milliseconds: ms));
     if (_simulateErrors) {
@@ -138,13 +140,17 @@ class MockAppRepository implements AppRepository {
 
   @override
   Future<UserModel?> me() async {
-    await Future.delayed(const Duration(milliseconds: 250));
+    if (delayEnabled) {
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
     return _currentUser;
   }
 
   @override
   Future<void> logout() async {
-    await Future.delayed(const Duration(milliseconds: 200));
+    if (delayEnabled) {
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
     _currentUser = null;
   }
 
@@ -432,7 +438,9 @@ class MockAppRepository implements AppRepository {
 
   @override
   Future<ChatMessageModel> sendMessage(String claimId, String text) async {
-    await Future.delayed(const Duration(milliseconds: 250));
+    if (delayEnabled) {
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
     final user = _currentUser ?? SeedData.userTerry;
 
     if (user.role == 'admin') {
@@ -454,7 +462,9 @@ class MockAppRepository implements AppRepository {
 
   @override
   Future<List<ChatMessageModel>> getMessages(String claimId) async {
-    await Future.delayed(const Duration(milliseconds: 200));
+    if (delayEnabled) {
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
     return _chatMessages
         .where((m) => m.claimId == claimId)
         .toList()

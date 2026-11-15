@@ -103,7 +103,7 @@ class _HoverColorIconState extends State<HoverColorIcon>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final monochromeColor = isDark ? Colors.white : AppColors.lightTextPrimary;
+    final monochromeColor = isDark ? AppColors.cream : AppColors.navy;
 
     Widget child = MouseRegion(
       cursor: widget.onTap != null

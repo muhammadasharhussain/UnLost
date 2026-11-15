@@ -1,18 +1,23 @@
 // lib/ui/activity/my_activity_screen.dart
+//
+// ACTIVITY SCREEN — ORDERED MOBILE SECTIONS:
+// 1. Filter Chips: All, Needs action, In progress, Done
+// 2. Pickup Code Section: Active handover PIN highlighted in white card with Lime Copy pill
+// 3. Needs Action Section: Claims awaiting finder / owner confirmation
+// 4. In Progress Section: Active cases grouped by date
+// 5. Done Section: Completed handovers and resolved reports
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/case_card.dart';
+import '../../core/widgets/list_row.dart';
 import '../../core/widgets/section_panel.dart';
-import '../../data/models/claim_model.dart';
-import '../../data/models/item_model.dart';
-import '../../providers/auth_provider.dart';
 import '../../providers/claims_provider.dart';
 import '../../providers/items_provider.dart';
-import '../../providers/reviews_provider.dart';
 import '../claims/finder_claim_confirm_card.dart';
 import '../items/item_detail_screen.dart';
 
@@ -23,502 +28,385 @@ class MyActivityScreen extends StatefulWidget {
   State<MyActivityScreen> createState() => _MyActivityScreenState();
 }
 
-class _MyActivityScreenState extends State<MyActivityScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  String? _lastUserId;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(_onTabChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
-  }
+class _MyActivityScreenState extends State<MyActivityScreen> {
+  String _activeFilter = 'all'; // all, needs_action, in_progress, done
 
   Future<void> _reload() async {
-    if (!mounted) return;
-    final items = context.read<ItemsProvider>();
-    final claims = context.read<ClaimsProvider>();
-    await items.loadMyItems();
-    if (!mounted) return;
-    final userId = context.read<AuthProvider>().currentUser?.id;
+    final claimsProv = context.read<ClaimsProvider>();
+    final itemsProv = context.read<ItemsProvider>();
     await Future.wait([
-      claims.loadMyClaims(),
-      claims.loadClaimsForMyItems(items.myItems),
-      if (userId != null && userId.isNotEmpty)
-        context.read<ReviewsProvider>().loadForUser(userId),
+      claimsProv.loadMyClaims(),
+      itemsProv.loadMyItems(),
     ]);
-  }
-
-  void _onTabChanged() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final userId = context.read<AuthProvider>().currentUser?.id;
-    if (userId != _lastUserId) {
-      _lastUserId = userId;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
+    if (itemsProv.myItems.isNotEmpty) {
+      await claimsProv.loadClaimsForMyItems(itemsProv.myItems);
     }
   }
 
   @override
-  void dispose() {
-    _tabController.removeListener(_onTabChanged);
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final isDark = context.isDarkMode;
-    final auth = context.watch<AuthProvider>();
-    final itemsProv = context.watch<ItemsProvider>();
     final claimsProv = context.watch<ClaimsProvider>();
+    final itemsProv = context.watch<ItemsProvider>();
+    final isDark = context.isDarkMode;
+    final t = context.text;
 
-    final viewerId = auth.currentUser?.id ?? '';
-    final isAdmin = auth.currentUser?.isAdmin == true;
+    final myItems = itemsProv.myItems;
+    final myClaims = claimsProv.myClaims;
+
+    // Active pickup codes
+    final activeOtpClaims = myClaims
+        .where((c) =>
+            (c.status == 'approved' || c.status == 'handover_pending') &&
+            c.handoverOtp != null &&
+            c.handoverOtp!.isNotEmpty)
+        .toList();
+
+    // Needs action
+    final incomingClaims = claimsProv.claimsByMyItem.values
+        .expand((list) => list)
+        .where((c) => c.status == 'passed_to_finder')
+        .toList();
+
+    // In progress items
+    final inProgressItems =
+        myItems.where((i) => !i.isResolved && !i.isRejected).toList();
+
+    // Done items
+    final doneItems =
+        myItems.where((i) => i.isResolved || i.isRejected).toList();
+
+    // Filter display rules
+    final showOtp = _activeFilter == 'all' || _activeFilter == 'needs_action';
+    final showNeedsAction =
+        _activeFilter == 'all' || _activeFilter == 'needs_action';
+    final showInProgress =
+        _activeFilter == 'all' || _activeFilter == 'in_progress';
+    final showDone = _activeFilter == 'all' || _activeFilter == 'done';
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
+      body: RefreshIndicator(
+        color: AppColors.black,
+        backgroundColor: isDark ? AppColors.darkSurface : AppColors.white,
+        onRefresh: () async {
+          HapticFeedback.lightImpact();
+          await _reload();
+        },
+        child: ListView(
+          physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics()),
+          padding: const EdgeInsets.only(top: 8, bottom: 96),
           children: [
-            // Pinned top title & segmented tabs (Posts / Claims)
+            // ── 1. FILTER CHIPS ─────────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'My Activity',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: p.text,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: p.panel,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: p.panelBorder, width: 1.5),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    child: TabBar(
-                      controller: _tabController,
-                      indicator: BoxDecoration(
-                        color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: p.hairline, width: 1),
-                      ),
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      dividerColor: Colors.transparent,
-                      labelColor: isDark ? AppColors.emerald : AppColors.emeraldInk,
-                      unselectedLabelColor: p.textDim,
-                      labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                      tabs: [
-                        Tab(text: 'My Posts (${itemsProv.myItems.length})'),
-                        Tab(text: 'My Claims (${claimsProv.myClaims.length})'),
-                      ],
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  children: [
+                    _buildFilterChip('All', 'all'),
+                    const SizedBox(width: 6),
+                    _buildFilterChip('Needs action', 'needs_action',
+                        badgeCount: activeOtpClaims.length + incomingClaims.length),
+                    const SizedBox(width: 6),
+                    _buildFilterChip('In progress', 'in_progress',
+                        badgeCount: inProgressItems.length),
+                    const SizedBox(width: 6),
+                    _buildFilterChip('Done', 'done',
+                        badgeCount: doneItems.length),
+                  ],
+                ),
               ),
             ),
-            // Tab content structured into 3 SectionPanels: Needs action, In progress, Done
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildPostsTab(context, itemsProv.myItems, claimsProv, viewerId, isAdmin),
-                  _buildClaimsTab(context, claimsProv.myClaims),
-                ],
+            const SizedBox(height: 4),
+
+            // ── 2. PICKUP CODE SECTION (HIGHLIGHTED WITH LIME COPY PILL) ─────
+            if (showOtp && activeOtpClaims.isNotEmpty)
+              SectionPanel(
+                title: 'Pickup code ready',
+                subtitle: 'Present code to finder during safe handover',
+                icon: CupertinoIcons.qrcode,
+                revealIndex: 0,
+                child: Column(
+                  children: [
+                    for (final claim in activeOtpClaims) ...[
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.darkRow : AppColors.rowBg,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: AppColors.hotPink.withValues(alpha: 0.6),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('HANDOVER PIN', style: t.eyebrow),
+                                const SizedBox(height: 4),
+                                Text(
+                                  claim.handoverOtp ?? '------',
+                                  style: t.displayMono.copyWith(
+                                    fontSize: 26,
+                                    letterSpacing: 4,
+                                    color: isDark ? AppColors.cream : AppColors.navy,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                HapticFeedback.mediumImpact();
+                                Clipboard.setData(ClipboardData(
+                                    text: claim.handoverOtp ?? ''));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Pickup code copied to clipboard!'),
+                                    duration: Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.hotPink,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(CupertinoIcons.doc_on_doc,
+                                        size: 14, color: AppColors.onPink),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Copy',
+                                      style: TextStyle(
+                                        fontFamily: AppText.bodyFamily,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.onPink,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ],
+                ),
               ),
-            ),
+
+            // ── 3. NEEDS ACTION SECTION ─────────────────────────────────────
+            if (showNeedsAction && incomingClaims.isNotEmpty)
+              SectionPanel(
+                title: 'Needs your action',
+                subtitle: 'Confirm or decline pending claimant matches',
+                icon: CupertinoIcons.exclamationmark_triangle_fill,
+                revealIndex: 1,
+                child: Column(
+                  children: [
+                    for (final claim in incomingClaims)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: FinderClaimConfirmCard(
+                          claim: claim,
+                          onAnswered: (c, isMine) async => _reload(),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+            // ── 4. IN PROGRESS SECTION ──────────────────────────────────────
+            if (showInProgress)
+              SectionPanel(
+                title: 'In progress',
+                subtitle: 'Active cases currently tracked on campus',
+                revealIndex: 2,
+                child: inProgressItems.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 20),
+                          child: Text('No active cases in progress.', style: t.bodyMuted),
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          for (int i = 0; i < inProgressItems.length; i++) ...[
+                            ListRow(
+                              title: inProgressItems[i].title,
+                              subtitle:
+                                  '${inProgressItems[i].area} • ${DateFormat('MMM d').format(inProgressItems[i].dateTime)}',
+                              icon: inProgressItems[i].isFound
+                                  ? Icons.check_circle_outline
+                                  : Icons.search,
+                              iconBg: inProgressItems[i].isFound
+                                  ? (isDark ? AppColors.navyRaised : AppColors.creamRow)
+                                  : (isDark ? AppColors.navyRaised : AppColors.navy),
+                              iconColor: inProgressItems[i].isFound
+                                  ? AppColors.hotPink
+                                  : AppColors.cream,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ItemDetailScreen(
+                                        itemId: inProgressItems[i].id),
+                                  ),
+                                );
+                              },
+                            ),
+                            if (i < inProgressItems.length - 1)
+                              const SizedBox(height: 8),
+                          ],
+                        ],
+                      ),
+              ),
+
+            // ── 5. DONE SECTION ─────────────────────────────────────────────
+            if (showDone)
+              SectionPanel(
+                title: 'Done',
+                subtitle: 'Resolved campus cases and closed handovers',
+                revealIndex: 3,
+                child: doneItems.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 20),
+                          child: Text('No resolved cases yet.', style: t.bodyMuted),
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          for (int i = 0; i < doneItems.length; i++) ...[
+                            ListRow(
+                              title: doneItems[i].title,
+                              subtitle:
+                                  '${doneItems[i].status.toUpperCase()} • ${DateFormat('MMM d').format(doneItems[i].dateTime)}',
+                              icon: CupertinoIcons.checkmark_seal_fill,
+                              iconBg: isDark ? AppColors.navyRaised : AppColors.creamRow,
+                              iconColor: AppColors.hotPink,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ItemDetailScreen(
+                                        itemId: doneItems[i].id),
+                                  ),
+                                );
+                              },
+                            ),
+                            if (i < doneItems.length - 1)
+                              const SizedBox(height: 8),
+                          ],
+                        ],
+                      ),
+              ),
           ],
         ),
       ),
     );
   }
 
-  // ── POSTS TAB: Needs action / In progress / Done ─────────────────────────
-  Widget _buildPostsTab(
-    BuildContext context,
-    List<ItemModel> posts,
-    ClaimsProvider claimsProv,
-    String viewerId,
-    bool isAdmin,
-  ) {
-    if (posts.isEmpty) {
-      return Center(
-        child: SectionPanel(
-          title: 'No posts yet',
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: Text(
-                'Reports you create will appear here in panels.',
-                style: TextStyle(color: context.palette.textDim, fontSize: 13),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    // 1. Needs action: pending finder claims awaiting my owner confirmation
-    final pendingAwaitingOwner = <Widget>[];
-    for (final item in posts) {
-      final claims = claimsProv.claimsOnMyItem(item.id);
-      for (final claim in claims) {
-        if (claim.status == 'passed_to_finder') {
-          pendingAwaitingOwner.add(
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: FinderClaimConfirmCard(claim: claim),
-            ),
-          );
-        }
-      }
-    }
-
-    // 2. In progress: active, pending_review, claim_pending, handover_pending
-    final inProgressPosts = posts
-        .where((i) =>
-            i.status == 'active' ||
-            i.status == 'pending_review' ||
-            i.status == 'claim_pending' ||
-            i.status == 'handover_pending')
-        .toList();
-
-    // 3. Done: resolved or rejected
-    final donePosts = posts
-        .where((i) => i.status == 'resolved' || i.status == 'rejected')
-        .toList();
-
-    return RefreshIndicator(
-      onRefresh: _reload,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 90),
-        children: [
-          if (pendingAwaitingOwner.isNotEmpty)
-            SectionPanel(
-              title: 'Needs your action',
-              subtitle: 'A finder submitted verification answers for your review',
-              icon: CupertinoIcons.exclamationmark_triangle_fill,
-              customBorderColor: (context.isDarkMode ? AppColors.coral : AppColors.coralInk).withValues(alpha: 0.6),
-              child: Column(children: pendingAwaitingOwner),
-            ),
-          SectionPanel(
-            title: 'In progress (${inProgressPosts.length})',
-            subtitle: 'Posts currently in review or actively matched',
-            icon: CupertinoIcons.hourglass,
-            child: inProgressPosts.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Center(
-                      child: Text('No posts in progress',
-                          style: TextStyle(color: context.palette.textDim, fontSize: 12)),
-                    ),
-                  )
-                : Column(
-                    children: inProgressPosts.map((post) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: CaseCard(
-                          item: post,
-                          viewerId: viewerId,
-                          viewerIsAdmin: isAdmin,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ItemDetailScreen(itemId: post.id),
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                    }).toList(),
-                  ),
-          ),
-          if (donePosts.isNotEmpty)
-            SectionPanel(
-              title: 'Done (${donePosts.length})',
-              subtitle: 'Resolved or completed posts',
-              icon: Icons.check_circle_outline_rounded,
-              child: Column(
-                children: donePosts.map((post) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: CaseCard(
-                      item: post,
-                      viewerId: viewerId,
-                      viewerIsAdmin: isAdmin,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ItemDetailScreen(itemId: post.id),
-                          ),
-                        );
-                      },
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  // ── CLAIMS TAB: Needs action / In progress / Done ────────────────────────
-  Widget _buildClaimsTab(BuildContext context, List<ClaimModel> claims) {
-    if (claims.isEmpty) {
-      return Center(
-        child: SectionPanel(
-          title: 'No claims yet',
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: Text(
-                'Claims you submit on found items appear here.',
-                style: TextStyle(color: context.palette.textDim, fontSize: 13),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    final p = context.palette;
+  Widget _buildFilterChip(String label, String id, {int badgeCount = 0}) {
+    final isSelected = _activeFilter == id;
     final isDark = context.isDarkMode;
+    final p = context.palette;
+    final t = context.text;
 
-    final inProgressClaims = claims
-        .where((c) =>
-            c.status == 'awaiting_admin' ||
-            c.status == 'passed_to_finder' ||
-            c.status == 'approved' ||
-            c.status == 'handover_pending')
-        .toList();
-
-    final doneClaims = claims
-        .where((c) =>
-            c.status == 'resolved' ||
-            c.status == 'rejected' ||
-            c.status == 'rejected_fake')
-        .toList();
-
-    return RefreshIndicator(
-      onRefresh: _reload,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 90),
-        children: [
-          SectionPanel(
-            title: 'In progress (${inProgressClaims.length})',
-            subtitle: 'Claims being reviewed by admin or finder',
-            icon: CupertinoIcons.arrow_2_squarepath,
-            child: inProgressClaims.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Center(
-                      child: Text('No active claims in progress',
-                          style: TextStyle(color: p.textDim, fontSize: 12)),
-                    ),
-                  )
-                : Column(
-                    children: inProgressClaims.map((claim) {
-                      final isHandover = claim.status == 'handover_pending' &&
-                          claim.handoverOtp != null &&
-                          claim.handoverOtp!.isNotEmpty;
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: isHandover
-                                ? (isDark ? AppColors.emerald : AppColors.emeraldInk)
-                                    .withValues(alpha: 0.6)
-                                : p.hairline,
-                            width: isHandover ? 2 : 1.5,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  'Claim #${claim.id.replaceAll(RegExp(r'[^0-9]'), '')}',
-                                  style: TextStyle(
-                                    fontFamily: AppTheme.monoFontFamily,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark ? AppColors.emerald : AppColors.emeraldInk,
-                                  ),
-                                ),
-                                const Spacer(),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: isHandover
-                                        ? (isDark ? AppColors.emerald : AppColors.emeraldInk)
-                                            .withValues(alpha: 0.15)
-                                        : (isDark ? AppColors.champagne : AppColors.champagneInk)
-                                            .withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    claim.status.replaceAll('_', ' ').toUpperCase(),
-                                    style: TextStyle(
-                                      fontFamily: AppTheme.monoFontFamily,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: isHandover
-                                          ? (isDark ? AppColors.emerald : AppColors.emeraldInk)
-                                          : (isDark ? AppColors.champagne : AppColors.champagneInk),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Item: ${claim.itemId}',
-                              style: TextStyle(fontSize: 12, color: p.textDim),
-                            ),
-                            if (isHandover) ...[
-                              const SizedBox(height: 12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: (isDark ? AppColors.emerald : AppColors.emeraldInk)
-                                      .withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: (isDark ? AppColors.emerald : AppColors.emeraldInk)
-                                        .withValues(alpha: 0.3),
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Your pickup code',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: isDark
-                                                  ? AppColors.emerald
-                                                  : AppColors.emeraldInk,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            claim.handoverOtp!,
-                                            style: TextStyle(
-                                              fontFamily: AppTheme.monoFontFamily,
-                                              fontSize: 28,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: 8,
-                                              color: isDark ? AppColors.emerald : AppColors.emeraldInk,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.copy_rounded, size: 20),
-                                      color: isDark ? AppColors.emerald : AppColors.emeraldInk,
-                                      tooltip: 'Copy code',
-                                      onPressed: () async {
-                                        await Clipboard.setData(
-                                          ClipboardData(text: claim.handoverOtp!),
-                                        );
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(
-                                              content: Text('Pickup code copied'),
-                                              duration: Duration(seconds: 2),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Show this code to the finder when you meet to collect your item.',
-                                style: TextStyle(fontSize: 12, color: p.textDim),
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _activeFilter = id);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (isDark ? AppColors.creamSurface : AppColors.navy)
+              : (isDark ? AppColors.navyRaised : AppColors.creamSurface),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected
+                ? (isDark ? AppColors.creamSurface : AppColors.navy)
+                : p.hairline,
           ),
-          if (doneClaims.isNotEmpty)
-            SectionPanel(
-              title: 'Done (${doneClaims.length})',
-              subtitle: 'Resolved claims',
-              icon: Icons.check_circle_outline_rounded,
-              child: Column(
-                children: doneClaims.map((claim) {
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: p.hairline, width: 1.5),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          claim.status == 'resolved'
-                              ? Icons.celebration_rounded
-                              : Icons.cancel_outlined,
-                          size: 20,
-                          color: claim.status == 'resolved'
-                              ? (isDark ? AppColors.emerald : AppColors.emeraldInk)
-                              : AppColors.error,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Claim #${claim.id.replaceAll(RegExp(r'[^0-9]'), '')} — ${claim.status.replaceAll('_', ' ')}',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
+          boxShadow: [
+            if (!isSelected)
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.02),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
               ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: t.smallStrong.copyWith(
+                    fontSize: 12,
+                    color: isSelected
+                        ? (isDark ? AppColors.navy : AppColors.creamSurface)
+                        : p.text,
+                  ),
+                ),
+                if (badgeCount > 0) ...[
+                  const SizedBox(width: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: isSelected ? AppColors.hotPink : (isDark ? AppColors.darkRow : AppColors.rowBg),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$badgeCount',
+                      style: TextStyle(
+                        fontFamily: AppText.monoFamily,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected ? AppColors.onPink : p.text,
+                      ),
+                    ),
+                  ),
+                ],
+                if (isSelected && id != 'all') ...[
+                  const SizedBox(width: 4),
+                  Icon(
+                    CupertinoIcons.xmark,
+                    size: 11,
+                    color: isDark ? AppColors.navy : AppColors.creamSurface,
+                  ),
+                ],
+              ],
             ),
-        ],
+            if (isSelected) ...[
+              const SizedBox(height: 2),
+              Container(
+                height: 2,
+                width: 16,
+                decoration: BoxDecoration(
+                  color: AppColors.hotPink,
+                  borderRadius: BorderRadius.circular(1),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

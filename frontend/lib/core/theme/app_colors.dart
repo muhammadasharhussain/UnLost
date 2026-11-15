@@ -1,143 +1,147 @@
 // lib/core/theme/app_colors.dart
 import 'package:flutter/material.dart';
 
-/// Design tokens for Unlost: Emerald Ink + Champagne palette.
+/// Design tokens for Unlost: Navy + Cream + Hot Pink (Contrast Accent).
 ///
-/// Dark:
-///   bg #04110D, card #0A1F18, border #17382C, emerald #2ECC8F,
-///   champagne #F1E1BC, text #F4F1E8
-/// Light:
-///   bg #F6F0E0, card #FFFDF7, border #E2D6B5, emerald ink #0B3D2E,
-///   champagne ink #8A6A1F
+/// Light Mode (Default):
+///   - Page bg: cream #F6EFE0
+///   - Section / Card surface: cream-surface #FFFBF2 (24px rounded)
+///   - Row surface: cream-row #EFE6D2 (16px rounded)
+///   - Border: cream-border #E3D8BD
+///   - Navy (primary): #0B1B3F (bottom nav bar, primary buttons, Lost cards, headings, text)
+///   - Navy-deep: #07122B
+///   - Navy-raised: #162B5E
+///   - Hot pink (accent): #FF3D8B (active nav dot, status pills, toggles, "You are here", unread dots, chip underline)
+///   - Pink ink: #C4005F (for pink text on cream)
+///   - Muted text: Navy at 65% opacity (#0B1B3F with alpha 0.65)
 ///
-/// Found = Emerald, Lost = Champagne.
+/// Semantic cards:
+///   - Found card = cream-surface (#FFFBF2) with a navy outline (Border.all(color: navy, width: 1.5))
+///   - Lost card = navy (#0B1B3F) with cream (#F6EFE0) text
+///
+/// Dark Mode (Optional toggle):
+///   - Page bg: #07122B
+///   - Section surface: #0B1B3F
+///   - Row surface: #162B5E
+///   - Text: cream #F6EFE0
+///   - Same hot pink #FF3D8B
 class AppColors {
-  // ── Core Brand Tokens ─────────────────────────────────────────────────────
-  static const Color emerald = Color(0xFF2ECC8F);
-  static const Color emeraldInk = Color(0xFF0B3D2E); // High contrast on light
-  static const Color onEmerald = Color(0xFF04110D);
+  // ── Core Navy & Cream Tokens ───────────────────────────────────────────────
+  static const Color navy = Color(0xFF0B1B3F);
+  static const Color navyDeep = Color(0xFF07122B);
+  static const Color navyRaised = Color(0xFF162B5E);
 
-  static const Color champagne = Color(0xFFF1E1BC);
-  static const Color champagneInk = Color(0xFF8A6A1F); // High contrast on light
-  static const Color onChampagne = Color(0xFF04110D);
+  static const Color cream = Color(0xFFF6EFE0);
+  static const Color creamSurface = Color(0xFFFFFBF2);
+  static const Color creamRow = Color(0xFFEFE6D2);
+  static const Color creamBorder = Color(0xFFE3D8BD);
 
-  // Semantics: Found = Emerald, Lost = Champagne
-  static const Color found = emerald;
-  static const Color foundInk = emeraldInk;
-  static const Color lost = champagne;
-  static const Color lostInk = champagneInk;
+  // ── Hot Pink Accent ────────────────────────────────────────────────────────
+  static const Color hotPink = Color(0xFFFF3D8B);
+  static const Color pinkInk = Color(0xFFC4005F);
+  static const Color onPink = Color(0xFF07122B); // Text on pink is navy-deep
 
-  // Primary & Accent mappings
-  static const Color primary = emerald;
-  static const Color primaryLight = Color(0xFF5FE0A8);
-  static const Color primaryDark = emeraldInk;
-  static const Color primaryGlow = Color(0x332ECC8F);
+  // ── Text & Typography ──────────────────────────────────────────────────────
+  static const Color ink = navy;
+  static const Color textCream = cream;
+  static const Color muted = Color(0xA60B1B3F); // Navy at 65% opacity
+  static const Color mutedLight = Color(0xB3F6EFE0); // Cream at 70% opacity in dark mode
 
-  static const Color accent = champagne;
-  static const Color accentDeep = champagneInk;
-  static const Color onAccent = onChampagne;
+  // ── Semantic Cards ─────────────────────────────────────────────────────────
+  static const Color foundCardBg = creamSurface;
+  static const Color foundCardBorder = navy;
+  static const Color foundCardText = navy;
 
-  // Aliases for compatibility
-  static const Color cerulean = emerald;
-  static const Color ceruleanInk = emeraldInk;
-  static const Color onCerulean = onEmerald;
+  static const Color lostCardBg = navy;
+  static const Color lostCardText = cream;
 
-  static const Color rose = champagne;
-  static const Color roseInk = champagneInk;
-  static const Color onRose = onChampagne;
+  // ── Status Tokens (semantic chips) ─────────────────────────────────────────
+  static const Color success = Color(0xFF059669);
+  static const Color successBg = Color(0x22059669);
+  static const Color warning = Color(0xFFD97706);
+  static const Color warningBg = Color(0x22D97706);
+  static const Color error = Color(0xFFDC2626);
+  static const Color errorBg = Color(0x22DC2626);
+  static const Color info = Color(0xFF2563EB);
+  static const Color infoBg = Color(0x222563EB);
 
-  // ── Gradients & Saturated tokens ──────────────────────────────────────────
-  static const Color emeraldGradA = emerald;
-  static const Color champagneGradB = champagne;
-  static const Color ceruleanGradA = emerald;
-  static const Color roseGradB = champagne;
+  // ── Aliases & Backward-Compatible Mappings ──────────────────────────────────
+  static const Color black = navy;
+  static const Color white = creamSurface;
+  static const Color greyBg = cream;
+  static const Color rowBg = creamRow;
+  static const Color border = creamBorder;
 
-  static const Color darkCore = Color(0xFF04110D);
-  static const Color darkMid = Color(0xFF0A1F18);
-  static const Color darkGlow = Color(0x332ECC8F);
-  static const Color indigoCore = darkCore;
-  static const Color indigoMid = darkMid;
-  static const Color indigoGlow = darkGlow;
+  static const Color darkBg = navyDeep;
+  static const Color darkSurface = navy;
+  static const Color darkRow = navyRaised;
+  static const Color darkBorder = Color(0xFF233B75);
 
-  // ── Action / Attention Token: Coral Ember ─────────────────────────────────
-  static const Color coral = Color(0xFFF2765A);       // Dark CTA, badge, marker
-  static const Color coralInk = Color(0xFFB8431F);    // Light mode ink CTA/action
-  static const Color onCoral = Color(0xFF04110D);     // Dark text on coral buttons (contrast > 10:1)
+  static const Color darkTextPrimary = cream;
+  static const Color darkTextSecondary = mutedLight;
+  static const Color darkTextTertiary = Color(0x80F6EFE0);
 
-  // ── Light neutrals & surfaces (3 visibly distinct tiers) ────────────────────
-  // 1. Page background: Warm parchment
-  static const Color lightBg = Color(0xFFF6F0E0);
-  // 2. SectionPanel surface: Clean ivory panel
-  static const Color lightPanel = Color(0xFFEDE5D0);
-  static const Color lightPanelBorder = Color(0xFFDECFA8);
-  // 3. Card surface: Bright crisp cream card inside panel
-  static const Color lightCard = Color(0xFFFFFDF7);
-  static const Color lightCardHover = Color(0xFFF4ECE0);
-  static const Color lightCardSubtle = Color(0xFFF2EAD5);
-  static const Color lightSurface = lightCard;
-  static const Color lightBorder = Color(0xFFE2D6B5);
-  static const Color lightTextPrimary = Color(0xFF141F1A);   // > 13:1 on lightBg
-  static const Color lightTextSecondary = Color(0xFF4A554E); // > 5.5:1 on card
-  static const Color lightTextTertiary = Color(0xFF6E7972);  // > 4.5:1 on card
+  static const Color lime = hotPink;
+  static const Color softLime = Color(0xFFFFD4E5);
+  static const Color onLime = navyDeep;
 
-  // ── Dark neutrals & surfaces (3 visibly distinct tiers) ─────────────────────
-  // 1. Page background: Deepest obsidian green
-  static const Color darkBg = Color(0xFF04110D);
-  // 2. SectionPanel surface: Midnight forest panel
-  static const Color darkPanel = Color(0xFF081813);
-  static const Color darkPanelBorder = Color(0xFF143025);
-  // 3. Card surface: Elevated card inside panel
-  static const Color darkCard = Color(0xFF0D251D);
-  static const Color darkCardHover = Color(0xFF123227);
-  static const Color darkCardSubtle = Color(0xFF0F2B22);
-  static const Color darkSurface = darkCard;
-  static const Color darkBorder = Color(0xFF1A4032);
-  static const Color darkTextPrimary = Color(0xFFF4F1E8);   // > 15:1 on darkBg
-  static const Color darkTextSecondary = Color(0xFFA6B8AE); // > 6.5:1 on card
-  static const Color darkTextTertiary = Color(0xFF788D82);  // > 4.5:1 on card
+  static const Color mint = hotPink;
+  static const Color mintInk = pinkInk;
+  static const Color onMint = navyDeep;
 
-  // Legacy aliases
-  static const Color blackCardBg = darkSurface;
-  static const Color blackCardBorder = darkBorder;
+  static const Color lavender = navy;
+  static const Color lavenderSoft = creamRow;
 
-  // ── Status Tokens ─────────────────────────────────────────────────────────
-  static const Color success = Color(0xFF2ECC8F);
-  static const Color successInk = Color(0xFF0B3D2E);
-  static const Color successBg = Color(0x1A2ECC8F);
+  static const Color indigo = navy;
+  static const Color indigoDeep = navyDeep;
+  static const Color indigoRaised = navyRaised;
 
-  static const Color warning = Color(0xFFE5A93B);
-  static const Color warningInk = Color(0xFF8A6A1F);
-  static const Color warningBg = Color(0x1AF1E1BC);
+  static const Color primary = navy;
+  static const Color primaryLight = navyRaised;
+  static const Color primaryDark = navyDeep;
+  static const Color primaryGlow = Color(0x33FF3D8B);
 
-  static const Color error = Color(0xFFEF5350);
-  static const Color errorInk = Color(0xFFB71C1C);
-  static const Color errorBg = Color(0x1AEF5350);
+  static const Color accent = hotPink;
+  static const Color accentDeep = pinkInk;
+  static const Color onAccent = onPink;
 
-  static const Color info = emerald;
-  static const Color infoInk = emeraldInk;
-  static const Color infoBg = Color(0x1A2ECC8F);
+  static const Color errorInk = error;
 
-  static const Color purple = Color(0xFF7C5CF0);
-  static const Color purpleBg = Color(0x1A7C5CF0);
+  static const Color lightBg = cream;
+  static const Color lightPanel = creamSurface;
+  static const Color lightPanelBorder = creamBorder;
+  static const Color lightCard = creamSurface;
+  static const Color lightCardHover = creamRow;
+  static const Color lightCardSubtle = creamRow;
+  static const Color lightSurface = creamSurface;
+  static const Color lightBorder = creamBorder;
+  static const Color lightTextPrimary = navy;
+  static const Color lightTextSecondary = muted;
+  static const Color lightTextTertiary = Color(0x800B1B3F);
 
-  // Vibrant palette for icon backgrounds & accents
+  static const Color darkPanel = navy;
+  static const Color darkCard = navy;
+  static const Color darkPanelBorder = darkBorder;
+  static const Color darkCardHover = navyRaised;
+  static const Color darkCardSubtle = navyRaised;
+
+  static const Color onRose = cream;
+  static const Color onCerulean = cream;
+
   static const List<Color> vibrantPalette = [
-    Color(0xFF2ECC8F),
-    Color(0xFFF1E1BC),
-    Color(0xFF38B6FF),
-    Color(0xFF10B981),
-    Color(0xFFE5A93B),
-    Color(0xFF06B6D4),
+    hotPink,
+    navy,
+    Color(0xFF2563EB),
+    Color(0xFF059669),
+    Color(0xFFD97706),
   ];
 
-  /// Returns readable ink colour for light mode and bright token for dark mode
   static Color readable(Color c, Brightness b) {
     if (b == Brightness.dark) return c;
-    if (c == emerald || c == cerulean) return emeraldInk;
-    if (c == champagne || c == rose) return champagneInk;
-    if (c == success) return successInk;
-    if (c == warning) return warningInk;
-    if (c == error) return errorInk;
-    return Color.lerp(c, Colors.black, 0.45)!;
+    if (c == hotPink) return pinkInk;
+    if (c == success) return const Color(0xFF065F46);
+    if (c == warning) return const Color(0xFF92400E);
+    if (c == error) return const Color(0xFF991B1B);
+    return Color.lerp(c, navy, 0.45)!;
   }
 }

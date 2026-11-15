@@ -18,7 +18,22 @@ class ClaimsProvider extends ChangeNotifier {
 
   List<ClaimModel> get myClaims => _myClaims;
   List<ClaimModel> get itemClaims => _itemClaims;
+  List<ClaimModel> get claims => _myClaims;
   Map<String, List<ClaimModel>> get claimsByMyItem => _claimsByMyItem;
+
+  List<ClaimModel> claimsFor(String itemId) => claimsOnMyItem(itemId).isNotEmpty
+      ? claimsOnMyItem(itemId)
+      : _itemClaims.where((c) => c.itemId == itemId).toList();
+
+  ClaimModel? myClaimOn(String itemId) {
+    try {
+      return _myClaims.firstWhere((c) => c.itemId == itemId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> verifyHandover(String claimId, String otp) => confirmHandover(claimId, otp);
 
   List<ClaimModel> claimsOnMyItem(String itemId) =>
       _claimsByMyItem[itemId] ?? const [];

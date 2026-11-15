@@ -41,6 +41,13 @@ class ItemModel {
   bool get isHandoverPending => status == 'handover_pending';
   bool get isResolved => status == 'resolved';
   bool get isRejected => status == 'rejected';
+  bool get isApproved => isActive || isClaimPending || isHandoverPending || isResolved;
+  bool get isHighValue => category == 'electronics' || category == 'wallets' || category == 'id_cards';
+
+  // Compatibility aliases
+  String get campusArea => area;
+  int get userTrustScore => posterTrustScore;
+  String get userId => posterId;
 
   String get posterTrustLabel {
     if (posterTrustScore >= 80) return 'Trusted';

@@ -1,180 +1,114 @@
 // lib/ui/profile/about_credits_screen.dart
+//
+// ABOUT & CREDITS SCREEN — ORDERED MOBILE SECTIONS:
+// 1. Mission: App wordmark and purpose
+// 2. Credits: Design and engineering team members
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/widgets/app_backdrop.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/section_panel.dart';
+import '../../core/widgets/unlost_wordmark.dart';
 
 class AboutCreditsScreen extends StatelessWidget {
   const AboutCreditsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final t = context.text;
+    final isDark = context.isDarkMode;
 
-    return AppBackdrop(
-      child: Scaffold(
+    return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('About & Credits'),
+        title: Text('About & Credits', style: t.h3),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.arrow_left),
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // App Branding Icon & Title
-            Center(
-              child: Column(
-                children: [
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.primaryGlow,
-                          blurRadius: 24,
-                          offset: Offset(0, 8),
+      body: ListView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        children: [
+          // ── SECTION 1: MISSION & BRAND ───────────────────────────────
+          SectionPanel(
+            title: '',
+            revealIndex: 0,
+            child: Column(
+              children: [
+                const SizedBox(height: 8),
+                const Center(
+                  child: UnlostWordmark(
+                    fontSize: 32,
+                    showIcon: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  AppConstants.appTagline,
+                  textAlign: TextAlign.center,
+                  style: t.bodyStrong,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  AppConstants.aboutDescription,
+                  textAlign: TextAlign.center,
+                  style: t.smallMuted,
+                ),
+              ],
+            ),
+          ),
+
+          // ── SECTION 2: CREDITS ───────────────────────────────────────
+          SectionPanel(
+            title: 'Design & Engineering Team',
+            subtitle: 'Crafted for campus communities',
+            icon: CupertinoIcons.sparkles,
+            revealIndex: 1,
+            child: Column(
+              children: [
+                for (final name in AppConstants.teamCredits)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: isDark
+                              ? AppColors.navyRaised
+                              : AppColors.creamRow,
+                          child: Text(
+                            name[0],
+                            style: t.bodyStrong.copyWith(
+                              color: isDark
+                                  ? AppColors.cream
+                                  : AppColors.navy,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name, style: t.bodyStrong),
+                              Text('Core Contributor', style: t.smallMuted),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                    child: const Icon(
-                      CupertinoIcons.compass,
-                      size: 38,
-                      color: Colors.white,
-                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    AppConstants.appName,
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
-                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    AppConstants.appTagline,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
-            const SizedBox(height: 32),
-
-            // Description Card
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'About Unlost',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    AppConstants.aboutDescription,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.5,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 28),
-
-            // Creators & Credits Section
-            Text(
-              'Created & Designed By',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            ...AppConstants.teamCredits.map((name) {
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: AppColors.primaryLight.withValues(alpha: 0.2),
-                      child: Text(
-                        name[0],
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-            const SizedBox(height: 32),
-
-            Center(
-              child: Text(
-                'Version 1.0.0 (Standalone Frontend Demo)',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark ? AppColors.darkTextTertiary : AppColors.lightTextTertiary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-        ),
+          ),
+        ],
       ),
-    ),
     );
   }
 }

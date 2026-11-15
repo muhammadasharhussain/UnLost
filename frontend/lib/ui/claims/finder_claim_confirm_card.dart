@@ -4,7 +4,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../data/models/claim_model.dart';
@@ -59,16 +58,22 @@ class _FinderClaimConfirmCardState extends State<FinderClaimConfirmCard> {
 
     if (!ok) {
       messenger.showSnackBar(
-        SnackBar(content: Text(claimsProv.errorMessage ?? 'Could not save your answer.')),
+        SnackBar(
+          content: Text(
+            claimsProv.errorMessage ?? 'Could not save your answer.',
+          ),
+        ),
       );
       return;
     }
 
     messenger.showSnackBar(
       SnackBar(
-        content: Text(isMine
-            ? 'Great. The case is closed. Arrange pickup with the finder.'
-            : 'Got it. This finder was marked as not yours.'),
+        content: Text(
+          isMine
+              ? 'Great. The case is closed. Arrange pickup with the finder.'
+              : 'Got it. This finder was marked as not yours.',
+        ),
       ),
     );
 
@@ -76,44 +81,40 @@ class _FinderClaimConfirmCardState extends State<FinderClaimConfirmCard> {
   }
 
   Future<bool?> _confirmDialog() {
-    final p = context.palette;
     return showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: p.isDark ? AppColors.darkCard : AppColors.lightCard,
-        title: Text(
-          'Is this your item?',
-          style: TextStyle(
-            fontFamily: AppTheme.displayFontFamily,
-            fontWeight: FontWeight.w700,
-            color: p.text,
+      builder: (ctx) {
+        final p = ctx.palette;
+        final t = ctx.text;
+        return AlertDialog(
+          backgroundColor: p.panel,
+          title: Text('Is this your item?', style: t.h2),
+          content: Text(
+            'Only say yes if the description really matches what you lost. '
+            'This closes your report.',
+            style: t.bodyMuted,
           ),
-        ),
-        content: Text(
-          'Only say yes if the description really matches what you lost. '
-          'This closes your report.',
-          style: TextStyle(fontSize: 14, height: 1.4, color: p.textDim),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: TextStyle(color: p.textDim)),
-          ),
-          CustomButton(
-            text: 'Yes, this is mine',
-            width: 170,
-            height: 44,
-            onPressed: () => Navigator.pop(ctx, true),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('Cancel', style: t.smallMuted),
+            ),
+            CustomButton(
+              text: 'Yes, this is mine',
+              width: 170,
+              height: 44,
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+          ],
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final accent = p.isDark ? AppColors.cerulean : AppColors.ceruleanInk;
+    final t = context.text;
     final claim = widget.claim;
     final description =
         claim.answers.isNotEmpty ? claim.answers.first.trim() : '';
@@ -121,46 +122,46 @@ class _FinderClaimConfirmCardState extends State<FinderClaimConfirmCard> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accent.withValues(alpha: 0.6), width: 1.5),
+        color: p.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: p.foundChipText.withValues(alpha: 0.6),
+          width: 1.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              Icon(CupertinoIcons.hand_raised_fill, size: 14, color: accent),
+              Icon(
+                CupertinoIcons.hand_raised_fill,
+                size: 14,
+                color: p.foundChipText,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   '${claim.claimantName.split(' ').first.toUpperCase()} SAYS: I FOUND THIS',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTheme.monoFontFamily,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
-                    color: accent,
-                  ),
+                  style: t.eyebrow.copyWith(color: p.foundChipText),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Checked and passed by an admin.',
-            style: TextStyle(fontSize: 12, color: p.textFaint),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          Text('Checked and passed by an admin.', style: t.smallMuted),
+          const SizedBox(height: 12),
           Text(
             description.isEmpty ? 'No description given.' : description,
-            style: TextStyle(fontSize: 14, height: 1.4, color: p.text),
+            style: t.body,
           ),
           if (open) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
@@ -185,18 +186,12 @@ class _FinderClaimConfirmCardState extends State<FinderClaimConfirmCard> {
               ],
             ),
           ] else ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Text(
               claim.status == 'rejected'
                   ? 'MARKED AS NOT YOURS'
                   : 'CONFIRMED AS YOURS',
-              style: TextStyle(
-                fontFamily: AppTheme.monoFontFamily,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: p.textDim,
-              ),
+              style: t.eyebrow,
             ),
           ],
         ],
@@ -204,7 +199,6 @@ class _FinderClaimConfirmCardState extends State<FinderClaimConfirmCard> {
     );
   }
 }
-
 
 /// Run by the HOST screen (My Activity, Item detail) after the owner answered.
 /// Reloads lists, then, when the owner said "This is mine", asks them to
@@ -224,7 +218,8 @@ Future<void> afterFinderClaimAnswered(
 
   if (!isMine || viewerId.isEmpty || !host.mounted) return;
 
-  final already = await reviewsProv.hasReviewed(claim.itemId, viewerId: viewerId);
+  final already =
+      await reviewsProv.hasReviewed(claim.itemId, viewerId: viewerId);
   if (already || !host.mounted) return;
 
   await ReviewSheet.show(

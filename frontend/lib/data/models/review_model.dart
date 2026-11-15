@@ -30,6 +30,7 @@ class ReviewModel {
   });
 
   bool get isFlaggedForAdmin => rating <= 2 && comment.trim().isNotEmpty;
+  String get itemTitle => 'Case #$caseId ($itemCategory)';
 
   /// Anonymised public name: first name plus last initial ("Terry M.").
   String get publicName {
