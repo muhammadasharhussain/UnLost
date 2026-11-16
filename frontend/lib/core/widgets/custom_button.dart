@@ -117,9 +117,12 @@ class _CustomButtonState extends State<CustomButton> {
                           Icon(widget.icon, size: 18, color: fg),
                           const SizedBox(width: 8),
                         ],
-                        Text(
-                          widget.text,
-                          style: t.bodyStrong.copyWith(color: fg),
+                        Flexible(
+                          child: Text(
+                            widget.text,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.bodyStrong.copyWith(color: fg),
+                          ),
                         ),
                       ],
                     ),

@@ -17,6 +17,7 @@ import '../../core/constants/categories.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_shell.dart';
+import '../../core/widgets/beam_search_bar.dart';
 import '../../core/widgets/card_carousel.dart';
 import '../../core/widgets/case_card.dart';
 import '../../core/widgets/custom_button.dart';
@@ -35,7 +36,12 @@ import '../items/post_lost_screen.dart';
 import '../items/see_all_items_screen.dart';
 
 class BrowseFeedScreen extends StatefulWidget {
-  const BrowseFeedScreen({super.key});
+  final VoidCallback? onSearchTap;
+
+  const BrowseFeedScreen({
+    super.key,
+    this.onSearchTap,
+  });
 
   @override
   State<BrowseFeedScreen> createState() => _BrowseFeedScreenState();
@@ -177,6 +183,20 @@ class _BrowseFeedScreenState extends State<BrowseFeedScreen> {
           ),
           const SizedBox(height: 6),
 
+          // ── READ-ONLY SEARCH BAR (TAPPING OPENS SEARCH TAB) ───────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: BeamSearchBar(
+              readOnly: true,
+              hint: 'Search lost or found items on campus...',
+              onTap: () {
+                HapticFeedback.lightImpact();
+                widget.onSearchTap?.call();
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+
           // ── 2. SUMMARY SECTION: CASE COUNT + POST BUTTON ───────────────────
           SectionPanel(
             title: '',
@@ -236,7 +256,7 @@ class _BrowseFeedScreenState extends State<BrowseFeedScreen> {
               onActionTap: () => _showPostOptions(context),
               revealIndex: 1,
               child: CardCarousel(
-                height: 250,
+                height: 290,
                 children: [
                   for (final item in myItems)
                     CaseCard(

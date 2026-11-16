@@ -18,7 +18,7 @@ void main() {
     ThemeMode themeMode = ThemeMode.light,
     Widget? home,
   }) {
-    final mockRepo = MockAppRepository();
+    final mockRepo = MockAppRepository(delayEnabled: false);
     final authProvider = AuthProvider(mockRepo);
     final itemsProvider = ItemsProvider(mockRepo);
     final claimsProvider = ClaimsProvider(mockRepo);

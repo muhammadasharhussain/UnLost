@@ -9,13 +9,12 @@ import 'dart:ui' show PathMetric;
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
-/// Colours the beam passes through, head to tail.
-/// Navy-Raised -> Hot Pink -> Navy -> Cream
+/// Colours the beam passes through, tail to head.
+/// Tail navy -> middle soft pink -> head hot pink #FF3D8B
 const List<Color> kBeamColors = [
-  AppColors.navyRaised,
-  AppColors.hotPink,
   AppColors.navy,
-  AppColors.creamRow,
+  Color(0xFFFFB3D9), // soft pink
+  AppColors.hotPink,
 ];
 
 class BorderBeam extends StatefulWidget {
@@ -23,7 +22,7 @@ class BorderBeam extends StatefulWidget {
   final double radius;
   final double strokeWidth;
 
-  /// One lap around the border. The reference uses about 3.1 seconds.
+  /// One lap around the border. Defaults to ~3 seconds.
   final Duration duration;
 
   /// Beam length as a share of the whole outline (0..1).
@@ -36,9 +35,14 @@ class BorderBeam extends StatefulWidget {
   /// Fill behind the child.
   final Color fill;
 
-  /// false = hairline only, beam hidden and animation stopped. Buttons use
-  /// this to animate on hover, focus or press only.
+  /// false = hairline only, beam hidden and animation stopped.
   final bool animate;
+
+  /// Optional glow blur radius behind the head.
+  final double glowBlurRadius;
+
+  /// If true, beam intensity and glow are boosted (e.g. when field is focused).
+  final bool isFocused;
 
   const BorderBeam({
     super.key,
@@ -47,10 +51,12 @@ class BorderBeam extends StatefulWidget {
     required this.baseBorder,
     required this.fill,
     this.strokeWidth = 1.5,
-    this.duration = const Duration(milliseconds: 3100),
-    this.beamFraction = 0.22,
+    this.duration = const Duration(milliseconds: 3000),
+    this.beamFraction = 0.25,
     this.colors = kBeamColors,
     this.animate = true,
+    this.glowBlurRadius = 8.0,
+    this.isFocused = false,
   });
 
   @override
@@ -101,28 +107,36 @@ class _BorderBeamState extends State<BorderBeam>
     );
 
     if (reduceMotion || !widget.animate || _controller == null) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(widget.radius),
-          border: Border.all(
-            color: widget.baseBorder,
-            width: widget.strokeWidth,
+      final borderCol = widget.isFocused ? AppColors.hotPink : widget.baseBorder;
+      final borderWidth = widget.isFocused ? 2.0 : widget.strokeWidth;
+      return RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            border: Border.all(
+              color: borderCol,
+              width: borderWidth,
+            ),
           ),
+          child: childWithFill,
         ),
-        child: childWithFill,
       );
     }
 
-    return CustomPaint(
-      foregroundPainter: _BorderBeamPainter(
-        animation: _controller!,
-        radius: widget.radius,
-        strokeWidth: widget.strokeWidth,
-        beamFraction: widget.beamFraction,
-        colors: widget.colors,
-        baseBorder: widget.baseBorder,
+    return RepaintBoundary(
+      child: CustomPaint(
+        foregroundPainter: _BorderBeamPainter(
+          animation: _controller!,
+          radius: widget.radius,
+          strokeWidth: widget.isFocused ? 2.0 : widget.strokeWidth,
+          beamFraction: widget.beamFraction,
+          colors: widget.colors,
+          baseBorder: widget.baseBorder,
+          glowBlurRadius: widget.glowBlurRadius,
+          isFocused: widget.isFocused,
+        ),
+        child: childWithFill,
       ),
-      child: childWithFill,
     );
   }
 }
@@ -134,6 +148,8 @@ class _BorderBeamPainter extends CustomPainter {
   final double beamFraction;
   final List<Color> colors;
   final Color baseBorder;
+  final double glowBlurRadius;
+  final bool isFocused;
 
   _BorderBeamPainter({
     required this.animation,
@@ -142,6 +158,8 @@ class _BorderBeamPainter extends CustomPainter {
     required this.beamFraction,
     required this.colors,
     required this.baseBorder,
+    required this.glowBlurRadius,
+    required this.isFocused,
   }) : super(repaint: animation);
 
   @override
@@ -173,6 +191,17 @@ class _BorderBeamPainter extends CustomPainter {
     final head = (animation.value * total) % total;
     final tail = head - beamLen;
 
+    // Faint blur glow behind the head
+    if (glowBlurRadius > 0) {
+      final headPos = metric.getTangentForOffset(head);
+      if (headPos != null) {
+        final glowPaint = Paint()
+          ..color = AppColors.hotPink.withValues(alpha: isFocused ? 0.55 : 0.35)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, glowBlurRadius * (isFocused ? 1.5 : 1.0));
+        canvas.drawCircle(headPos.position, isFocused ? 8.0 : 5.0, glowPaint);
+      }
+    }
+
     // 3. Draw gradient beam in steps
     final steps = math.max(16, (colors.length - 1) * 8);
     for (int i = 0; i < steps; i++) {
@@ -186,7 +215,7 @@ class _BorderBeamPainter extends CustomPainter {
 
       final color = _sampleGradient(colors, (tStart + tEnd) / 2);
       final segPaint = Paint()
-        ..color = color
+        ..color = isFocused ? color : color.withValues(alpha: 0.9)
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
         ..strokeCap = StrokeCap.round;

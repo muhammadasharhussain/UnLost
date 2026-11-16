@@ -9,15 +9,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/categories.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/empty_state_view.dart';
+import '../../core/widgets/match_highlight.dart';
 import '../../core/widgets/section_panel.dart';
 import '../../core/widgets/trust_score_badge.dart';
 import '../../data/models/claim_model.dart';
 import '../../data/models/item_model.dart';
 import '../../providers/admin_provider.dart';
+import '../../providers/items_provider.dart';
 import '../../providers/reviews_provider.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -465,20 +468,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final t = context.text;
     final admin = context.read<AdminProvider>();
 
+    final item = context
+        .watch<ItemsProvider>()
+        .items
+        .where((i) => i.id == claim.itemId)
+        .firstOrNull;
+    final category = item?.category ?? claim.itemCategory;
+    final questions = [
+      AppCategories.getVerificationQuestion1(category),
+      AppCategories.getVerificationQuestion2(category),
+    ];
+    final finderAnswers = item?.hiddenFields.isNotEmpty == true
+        ? item!.hiddenFields
+        : claim.finderAnswers;
+
     return SectionPanel(
-      title: 'Claim #${claim.id.substring(0, 4)}',
-      subtitle: 'Claim on item #${claim.itemId}',
+      title: 'Claim #${claim.id.length >= 4 ? claim.id.substring(0, 4) : claim.id}',
+      subtitle: 'Claim on item "${claim.itemTitle}"',
       revealIndex: index,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Answers Provided:', style: t.smallMuted),
-          const SizedBox(height: 6),
-          for (final ans in claim.answers)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text('• $ans', style: t.body),
-            ),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text('Claimant: ${claim.claimantName}', style: t.bodyStrong),
+              TrustScoreBadge(score: claim.claimantTrustScore, isCompact: true),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Admin comparison view
+          ClaimVerificationComparison(
+            questions: questions,
+            finderAnswers: finderAnswers,
+            claimantAnswers: claim.answers,
+            category: category,
+            isClaimant: false,
+          ),
           const SizedBox(height: 14),
           Row(
             children: [

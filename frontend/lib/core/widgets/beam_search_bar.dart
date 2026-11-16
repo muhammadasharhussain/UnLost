@@ -6,87 +6,137 @@ import '../theme/app_theme.dart';
 import 'border_beam.dart';
 
 class BeamColors {
-  static const Color darkFill = AppColors.darkCard;
+  static const Color darkFill = AppColors.navy;
   static const Color darkBorder = AppColors.darkBorder;
-  static const Color lightFill = AppColors.white;
-  static const Color lightBorder = AppColors.lightBorder;
+  static const Color lightFill = AppColors.creamSurface;
+  static const Color lightBorder = AppColors.creamBorder;
 
   static const Color darkHint = AppColors.darkTextTertiary;
-  static const Color lightHint = AppColors.lightTextTertiary;
+  static const Color lightHint = AppColors.muted;
 
   static Color fill(bool dark) => dark ? darkFill : lightFill;
   static Color border(bool dark) => dark ? darkBorder : lightBorder;
   static Color hint(bool dark) => dark ? darkHint : lightHint;
 }
 
-class BeamSearchBar extends StatelessWidget {
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClear;
+class BeamSearchBar extends StatefulWidget {
+  final TextEditingController? controller;
+  final ValueChanged<String>? onChanged;
+  final VoidCallback? onClear;
+  final VoidCallback? onTap;
   final String hint;
   final double height;
+  final bool readOnly;
+  final FocusNode? focusNode;
+  final bool autofocus;
 
   const BeamSearchBar({
     super.key,
-    required this.controller,
-    required this.onChanged,
-    required this.onClear,
-    this.hint = 'Search',
+    this.controller,
+    this.onChanged,
+    this.onClear,
+    this.onTap,
+    this.hint = 'Search lost or found items...',
     this.height = 48,
+    this.readOnly = false,
+    this.focusNode,
+    this.autofocus = false,
   });
+
+  @override
+  State<BeamSearchBar> createState() => _BeamSearchBarState();
+}
+
+class _BeamSearchBarState extends State<BeamSearchBar> {
+  late FocusNode _focusNode;
+  bool _isFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = widget.focusNode ?? FocusNode();
+    _focusNode.addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    if (mounted && _isFocused != _focusNode.hasFocus) {
+      setState(() => _isFocused = _focusNode.hasFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.focusNode == null) {
+      _focusNode.dispose();
+    } else {
+      _focusNode.removeListener(_handleFocusChange);
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = context.text;
     final dark = p.isDark;
-    final textColor = p.text;
-    final r = height / 2;
+    final r = widget.height / 2;
 
     return SizedBox(
-      height: height,
+      height: widget.height,
       child: BorderBeam(
         radius: r,
         fill: BeamColors.fill(dark),
         baseBorder: BeamColors.border(dark),
+        isFocused: _isFocused,
         child: Row(
           children: [
             const SizedBox(width: 16),
-            Icon(CupertinoIcons.search, size: 20, color: BeamColors.hint(dark)),
+            Icon(CupertinoIcons.search, size: 20, color: _isFocused ? AppColors.hotPink : BeamColors.hint(dark)),
             const SizedBox(width: 12),
             Expanded(
               child: TextField(
-                controller: controller,
-                onChanged: onChanged,
+                controller: widget.controller,
+                focusNode: _focusNode,
+                autofocus: widget.autofocus,
+                readOnly: widget.readOnly,
+                onTap: widget.onTap,
+                onChanged: widget.onChanged,
                 textInputAction: TextInputAction.search,
-                cursorColor: textColor,
-                style: t.body,
+                cursorColor: AppColors.hotPink,
+                style: t.body.copyWith(
+                  color: dark ? AppColors.cream : AppColors.navy,
+                ),
                 decoration: InputDecoration(
                   isCollapsed: true,
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  hintText: hint,
-                  hintStyle: t.bodyMuted,
+                  hintText: widget.hint,
+                  hintStyle: t.bodyMuted.copyWith(
+                    color: BeamColors.hint(dark),
+                  ),
                 ),
               ),
             ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (_, v, child) => v.text.isEmpty
-                  ? const SizedBox(width: 16)
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        CupertinoIcons.clear_circled_solid,
-                        size: 20,
-                        color: BeamColors.hint(dark),
+            if (widget.controller != null && !widget.readOnly)
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: widget.controller!,
+                builder: (_, v, child) => v.text.isEmpty
+                    ? const SizedBox(width: 16)
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          CupertinoIcons.clear_circled_solid,
+                          size: 20,
+                          color: BeamColors.hint(dark),
+                        ),
+                        onPressed: widget.onClear,
                       ),
-                      onPressed: onClear,
-                    ),
-            ),
+              )
+            else
+              const SizedBox(width: 16),
           ],
         ),
       ),

@@ -145,15 +145,19 @@ class _CaseCardState extends State<CaseCard> {
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      Text(
-                        caseNumber,
-                        style: TextStyle(
-                          fontFamily: AppText.monoFamily,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: mutedTextColor,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          caseNumber,
+                          textAlign: TextAlign.end,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppText.monoFamily,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: mutedTextColor,
+                          ),
                         ),
                       ),
                     ],
@@ -197,13 +201,10 @@ class _CaseCardState extends State<CaseCard> {
                   const SizedBox(height: 12),
 
                   // Progress bar
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 28),
-                    child: CaseProgressView(
-                      progress: progress,
-                      item: widget.item,
-                      compact: true,
-                    ),
+                  CaseProgressView(
+                    progress: progress,
+                    item: widget.item,
+                    compact: true,
                   ),
 
                   const SizedBox(height: 10),
@@ -212,16 +213,20 @@ class _CaseCardState extends State<CaseCard> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        widget.item.status.replaceAll('_', ' ').toUpperCase(),
-                        style: TextStyle(
-                          fontFamily: AppText.monoFamily,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          color: mutedTextColor,
+                      Expanded(
+                        child: Text(
+                          widget.item.status.replaceAll('_', ' ').toUpperCase(),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppText.monoFamily,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: mutedTextColor,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                         decoration: BoxDecoration(

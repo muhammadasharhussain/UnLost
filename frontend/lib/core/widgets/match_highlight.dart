@@ -1,4 +1,5 @@
 // lib/core/widgets/match_highlight.dart
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../matching/match_scorer.dart';
 import '../theme/app_colors.dart';
@@ -140,66 +141,310 @@ class MatchLegend extends StatelessWidget {
   }
 }
 
-class MatchComparisonBlock extends StatelessWidget {
+/// Comprehensive Verification Answers Comparison widget.
+/// Respects strict role visibility:
+/// - Admin and Finder see: Question, Finder's secret answer, Claimant's answer, matched/missing word chips, per-question score, overall match band (Strong 75+, Partial 40-74, Weak <40) with score and "Low confidence" warning.
+/// - Claimant sees: ONLY their submitted answers, verification questions, status & progress steps. (NEVER finder answers, score, or matched/missing chips).
+class ClaimVerificationComparison extends StatelessWidget {
+  final List<String> questions;
   final List<String> finderAnswers;
   final List<String> claimantAnswers;
   final String category;
-  final String finderLabel;
-  final String claimantLabel;
+  final bool isClaimant; // If true, strictly hide finder secret answers and match scoring
 
-  const MatchComparisonBlock({
+  const ClaimVerificationComparison({
     super.key,
+    required this.questions,
     required this.finderAnswers,
     required this.claimantAnswers,
     required this.category,
-    this.finderLabel = 'Stored finder answer',
-    this.claimantLabel = 'Claimant answer',
+    this.isClaimant = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    final count = claimantAnswers.length > finderAnswers.length
-        ? claimantAnswers.length
-        : finderAnswers.length;
+    final isDark = context.isDarkMode;
+    final p = context.palette;
+
+    // ── CLAIMANT VIEW: ONLY sees own submitted answers ──────────────────
+    if (isClaimant) {
+      final total = claimantAnswers.length > questions.length
+          ? claimantAnswers.length
+          : questions.length;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (int i = 0; i < total; i++) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.navyRaised : AppColors.creamRow,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: p.hairline),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    i < questions.length ? 'QUESTION ${i + 1}: ${questions[i]}' : 'QUESTION ${i + 1}',
+                    style: t.eyebrow,
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Your Submitted Answer:', style: t.smallMuted),
+                  const SizedBox(height: 4),
+                  Text(
+                    i < claimantAnswers.length && claimantAnswers[i].trim().isNotEmpty
+                        ? claimantAnswers[i]
+                        : 'No answer provided',
+                    style: t.bodyStrong,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
+    // ── ADMIN & FINDER VIEW: Full comparison with MatchScorer ───────────
+    final matchResult = MatchScorer.score(
+      finderAnswers: finderAnswers,
+      claimantAnswers: claimantAnswers,
+      category: category,
+    );
+
+    final scoreColor = matchResult.band == MatchBand.strong
+        ? AppColors.success
+        : (matchResult.band == MatchBand.partial ? AppColors.warning : AppColors.error);
+
+    final totalQuestions = questions.isNotEmpty
+        ? questions.length
+        : (finderAnswers.length > claimantAnswers.length ? finderAnswers.length : claimantAnswers.length);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Overall match band summary
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: scoreColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: scoreColor.withValues(alpha: 0.4), width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        matchResult.band == MatchBand.strong
+                            ? CupertinoIcons.checkmark_seal_fill
+                            : (matchResult.band == MatchBand.partial
+                                ? CupertinoIcons.exclamationmark_triangle_fill
+                                : CupertinoIcons.xmark_shield_fill),
+                        size: 20,
+                        color: scoreColor,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${matchResult.band.label.toUpperCase()} MATCH',
+                        style: t.h3.copyWith(color: scoreColor),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: scoreColor,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${matchResult.score}%',
+                      style: TextStyle(
+                        fontFamily: AppText.monoFamily,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (matchResult.isLowConfidence) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(CupertinoIcons.info_circle_fill, size: 14, color: AppColors.warning),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Low confidence: Answers are brief or generic. Request more details if unsure.',
+                        style: t.captionDim.copyWith(color: AppColors.warning),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         const MatchLegend(),
-        const SizedBox(height: 16),
-        for (var i = 0; i < count; i++) ...[
+        const SizedBox(height: 14),
+
+        // Stacked questions
+        for (int i = 0; i < totalQuestions; i++) ...[
           Builder(builder: (context) {
             final fAns = i < finderAnswers.length ? finderAnswers[i] : '';
             final cAns = i < claimantAnswers.length ? claimantAnswers[i] : '';
-            final q = MatchScorer.scoreQuestion(
-              finderAnswer: fAns,
-              claimantAnswer: cAns,
-              category: category,
-            );
-            return Padding(
-              padding: EdgeInsets.only(bottom: i == count - 1 ? 0 : 16),
+            final qResult = i < matchResult.perQuestion.length
+                ? matchResult.perQuestion[i]
+                : MatchScorer.scoreQuestion(finderAnswer: fAns, claimantAnswer: cAns, category: category);
+
+            final qTitle = i < questions.length ? questions[i] : 'Verification Question ${i + 1}';
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.navyRaised : AppColors.creamRow,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: p.hairline),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('QUESTION ${i + 1}', style: t.eyebrow),
-                  const SizedBox(height: 8),
-                  Text(finderLabel, style: t.smallMuted),
-                  const SizedBox(height: 8),
-                  HighlightedAnswer(
-                    text: fAns,
-                    matchedTokens: q.matchedTokens,
-                    missingTokens: q.missingTokens,
-                    isFinderSide: true,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Q${i + 1}: $qTitle',
+                          style: t.smallStrong,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: qResult.score >= 70
+                              ? AppColors.success.withValues(alpha: 0.2)
+                              : (qResult.score >= 40
+                                  ? AppColors.warning.withValues(alpha: 0.2)
+                                  : AppColors.error.withValues(alpha: 0.2)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${qResult.score}%',
+                          style: TextStyle(
+                            fontFamily: AppText.monoFamily,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: qResult.score >= 70
+                                ? AppColors.success
+                                : (qResult.score >= 40 ? AppColors.warning : AppColors.error),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Stacked full-width block 1: Finder's secret answer
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.navyDeep : AppColors.creamSurface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: p.hairline),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("Finder's secret answer:", style: t.captionDim),
+                        const SizedBox(height: 4),
+                        HighlightedAnswer(
+                          text: fAns,
+                          matchedTokens: qResult.matchedTokens,
+                          missingTokens: qResult.missingTokens,
+                          isFinderSide: true,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  Text(claimantLabel, style: t.smallMuted),
-                  const SizedBox(height: 8),
-                  HighlightedAnswer(
-                    text: cAns,
-                    matchedTokens: q.matchedTokens,
-                    missingTokens: q.missingTokens,
-                    isFinderSide: false,
+
+                  // Stacked full-width block 2: Claimant's answer
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.navyDeep : AppColors.creamSurface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: p.hairline),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text("Claimant's answer:", style: t.captionDim),
+                        const SizedBox(height: 4),
+                        HighlightedAnswer(
+                          text: cAns,
+                          matchedTokens: qResult.matchedTokens,
+                          missingTokens: qResult.missingTokens,
+                          isFinderSide: false,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Matched & missing token chips Wrap
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final tok in qResult.matchedTokens)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.success.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(CupertinoIcons.checkmark, size: 10, color: AppColors.success),
+                              const SizedBox(width: 4),
+                              Text(tok, style: t.captionDim.copyWith(color: AppColors.success, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                      for (final tok in qResult.missingTokens)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.hotPink.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.hotPink.withValues(alpha: 0.4)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(CupertinoIcons.xmark, size: 10, color: AppColors.hotPink),
+                              const SizedBox(width: 4),
+                              Text(tok, style: t.captionDim.copyWith(color: AppColors.hotPink, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),

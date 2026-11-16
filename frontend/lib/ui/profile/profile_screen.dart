@@ -82,7 +82,9 @@ class ProfileScreen extends StatelessWidget {
                         Text(user.name, style: t.h3),
                         Text(user.email, style: t.smallMuted),
                         const SizedBox(height: 4),
-                        Row(
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -264,7 +266,15 @@ class ProfileScreen extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: t.smallMuted),
-        Text(value, style: t.bodyStrong),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            value,
+            style: t.bodyStrong,
+            textAlign: TextAlign.end,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }

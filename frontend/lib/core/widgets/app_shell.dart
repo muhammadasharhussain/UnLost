@@ -10,17 +10,18 @@ import '../theme/theme_provider.dart';
 import '../../features/help/coach_tour.dart';
 import '../../features/help/help_bot_engine.dart';
 import '../../features/help/help_bot_sheet.dart';
-import '../../providers/auth_provider.dart';
 import '../../ui/items/post_found_screen.dart';
 import '../../ui/items/post_lost_screen.dart';
 
 class NavDestinationItem {
+  final String id;
   final IconData lineIcon;
   final IconData filledIcon;
   final String label;
   final GlobalKey? tourKey;
 
   const NavDestinationItem({
+    required this.id,
     required this.lineIcon,
     required this.filledIcon,
     required this.label,
@@ -29,12 +30,12 @@ class NavDestinationItem {
 }
 
 /// Mobile Fintech App Frame (Phone layout only, 360-430px).
-/// On wide desktop/web screens, shows one centered 430px column with soft shadow over #F2F3F5.
-/// Floating rounded bottom navigation with 5 items:
-/// Home, Search, centre black "+" Post button, Activity, Profile (or Admin for admins).
+/// Floating rounded bottom navigation bar driven by an ordered destination list.
+/// The '+' Post button is an action only (opens Post flow, has no page index, does not alter tab selection).
 class AppShell extends StatelessWidget {
-  final int selectedIndex;
-  final ValueChanged<int> onSelect;
+  final String selectedTabId;
+  final ValueChanged<String> onSelectTab;
+  final List<NavDestinationItem> destinations;
   final Widget child;
   final String? title;
   final List<Widget>? actions;
@@ -42,8 +43,9 @@ class AppShell extends StatelessWidget {
 
   const AppShell({
     super.key,
-    required this.selectedIndex,
-    required this.onSelect,
+    required this.selectedTabId,
+    required this.onSelectTab,
+    required this.destinations,
     required this.child,
     this.title,
     this.actions,
@@ -201,41 +203,7 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final isAdmin = auth.currentUser?.isAdmin == true;
     final isDark = context.isDarkMode;
-
-    final destinations = <NavDestinationItem>[
-      const NavDestinationItem(
-        lineIcon: CupertinoIcons.home,
-        filledIcon: CupertinoIcons.house_fill,
-        label: 'Home',
-      ),
-      NavDestinationItem(
-        lineIcon: CupertinoIcons.search,
-        filledIcon: CupertinoIcons.search,
-        label: 'Search',
-        tourKey: TourController.searchKey,
-      ),
-      NavDestinationItem(
-        lineIcon: CupertinoIcons.bolt,
-        filledIcon: CupertinoIcons.bolt_fill,
-        label: 'Activity',
-        tourKey: TourController.activityKey,
-      ),
-      if (isAdmin)
-        const NavDestinationItem(
-          lineIcon: CupertinoIcons.shield,
-          filledIcon: CupertinoIcons.shield_fill,
-          label: 'Admin',
-        )
-      else
-        const NavDestinationItem(
-          lineIcon: CupertinoIcons.person,
-          filledIcon: CupertinoIcons.person_fill,
-          label: 'Profile',
-        ),
-    ];
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBg : AppColors.greyBg,
@@ -257,10 +225,10 @@ class AppShell extends StatelessWidget {
               bottom: 0,
               child: _FloatingBottomBar(
                 destinations: destinations,
-                selectedIndex: selectedIndex,
-                onSelect: (index) {
+                selectedTabId: selectedTabId,
+                onSelectTab: (id) {
                   HapticFeedback.selectionClick();
-                  onSelect(index);
+                  onSelectTab(id);
                 },
                 onPostTap: () => showPostChooser(context),
               ),
@@ -400,14 +368,14 @@ class _CompactBankAppBar extends StatelessWidget {
 /// Floating white rounded navigation bar with 5 items.
 class _FloatingBottomBar extends StatelessWidget {
   final List<NavDestinationItem> destinations;
-  final int selectedIndex;
-  final ValueChanged<int> onSelect;
+  final String selectedTabId;
+  final ValueChanged<String> onSelectTab;
   final VoidCallback onPostTap;
 
   const _FloatingBottomBar({
     required this.destinations,
-    required this.selectedIndex,
-    required this.onSelect,
+    required this.selectedTabId,
+    required this.onSelectTab,
     required this.onPostTap,
   });
 
@@ -415,10 +383,19 @@ class _FloatingBottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
 
-    final homeItem = destinations[0];
-    final searchItem = destinations.length > 1 ? destinations[1] : destinations[0];
-    final activityItem = destinations.length > 2 ? destinations[2] : destinations[0];
-    final profileItem = destinations.length > 3 ? destinations[3] : destinations[0];
+    // Ordered destinations:
+    // Insert center '+' Post button at middle
+    final leftTabs = <NavDestinationItem>[];
+    final rightTabs = <NavDestinationItem>[];
+
+    final half = (destinations.length / 2).ceil();
+    for (int i = 0; i < destinations.length; i++) {
+      if (i < half) {
+        leftTabs.add(destinations[i]);
+      } else {
+        rightTabs.add(destinations[i]);
+      }
+    }
 
     return SafeArea(
       key: const Key('app_shell_bottom_bar'),
@@ -446,40 +423,22 @@ class _FloatingBottomBar extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              // 0: Home
-              _buildTabPill(
-                context: context,
-                index: 0,
-                item: homeItem,
-                isSelected: selectedIndex == 0,
-              ),
+              for (final item in leftTabs)
+                _buildTabPill(
+                  context: context,
+                  item: item,
+                  isSelected: selectedTabId == item.id,
+                ),
 
-              // 1: Search
-              _buildTabPill(
-                context: context,
-                index: 1,
-                item: searchItem,
-                isSelected: selectedIndex == 1,
-              ),
-
-              // Center: Black + Post button
+              // Center: Action-only '+' Post button (has no page index)
               _buildCenterPostButton(context),
 
-              // 2: Activity
-              _buildTabPill(
-                context: context,
-                index: 2,
-                item: activityItem,
-                isSelected: selectedIndex == 2,
-              ),
-
-              // 3: Profile / Admin
-              _buildTabPill(
-                context: context,
-                index: 3,
-                item: profileItem,
-                isSelected: selectedIndex == 3,
-              ),
+              for (final item in rightTabs)
+                _buildTabPill(
+                  context: context,
+                  item: item,
+                  isSelected: selectedTabId == item.id,
+                ),
             ],
           ),
         ),
@@ -489,7 +448,6 @@ class _FloatingBottomBar extends StatelessWidget {
 
   Widget _buildTabPill({
     required BuildContext context,
-    required int index,
     required NavDestinationItem item,
     required bool isSelected,
   }) {
@@ -500,9 +458,9 @@ class _FloatingBottomBar extends StatelessWidget {
 
     return Expanded(
       child: GestureDetector(
-        key: item.tourKey,
+        key: Key('nav_tab_${item.id}'),
         behavior: HitTestBehavior.opaque,
-        onTap: () => onSelect(index),
+        onTap: () => onSelectTab(item.id),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

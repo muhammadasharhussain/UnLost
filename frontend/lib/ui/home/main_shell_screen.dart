@@ -1,24 +1,45 @@
 // lib/ui/home/main_shell_screen.dart
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/widgets/app_shell.dart';
+import '../../features/help/coach_tour.dart';
 import '../../providers/auth_provider.dart';
 import '../activity/my_activity_screen.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../profile/profile_screen.dart';
+import '../search/search_screen.dart';
 import 'browse_feed_screen.dart';
 
+class TabDestination {
+  final String id;
+  final String label;
+  final IconData lineIcon;
+  final IconData filledIcon;
+  final Widget screen;
+  final Key key;
+  final GlobalKey? tourKey;
+
+  const TabDestination({
+    required this.id,
+    required this.label,
+    required this.lineIcon,
+    required this.filledIcon,
+    required this.screen,
+    required this.key,
+    this.tourKey,
+  });
+}
+
 /// Main mobile application shell:
-/// - Tab 0: Home (BrowseFeedScreen)
-/// - Tab 1: Activity (MyActivityScreen) or Admin (AdminDashboardScreen)
-/// - Tab 2: Profile (ProfileScreen)
-/// Transitions: Tab switch = fade-through with 16px slide, 250ms
+/// Drives both the bottom navigation bar and page stack using one ordered list of destinations.
+/// The '+' Post button is an action only (opens Post flow, has no page index, does not alter tab selection).
 class MainShellScreen extends StatefulWidget {
-  final int initialIndex;
+  final String initialTabId;
 
   const MainShellScreen({
     super.key,
-    this.initialIndex = 0,
+    this.initialTabId = 'home',
   });
 
   @override
@@ -27,8 +48,7 @@ class MainShellScreen extends StatefulWidget {
 
 class _MainShellScreenState extends State<MainShellScreen>
     with SingleTickerProviderStateMixin {
-  late int _currentIndex;
-  String? _lastRole;
+  late String _selectedTabId;
   late final AnimationController _tabController;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
@@ -36,7 +56,7 @@ class _MainShellScreenState extends State<MainShellScreen>
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    _selectedTabId = widget.initialTabId;
     _tabController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 250),
@@ -59,10 +79,10 @@ class _MainShellScreenState extends State<MainShellScreen>
     super.dispose();
   }
 
-  void _selectTab(int newIndex) {
-    if (newIndex == _currentIndex) return;
+  void _selectTab(String newTabId) {
+    if (newTabId == _selectedTabId) return;
     setState(() {
-      _currentIndex = newIndex;
+      _selectedTabId = newTabId;
     });
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
@@ -76,41 +96,93 @@ class _MainShellScreenState extends State<MainShellScreen>
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final currentRole = auth.currentUser?.role ?? 'student';
     final isAdmin = auth.currentUser?.isAdmin == true;
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-    if (_lastRole != null && _lastRole != currentRole) {
-      _currentIndex = 0;
-    }
-    _lastRole = currentRole;
+    // Single unified list of destinations
+    final destinations = <TabDestination>[
+      TabDestination(
+        id: 'home',
+        label: 'Home',
+        lineIcon: CupertinoIcons.home,
+        filledIcon: CupertinoIcons.house_fill,
+        screen: BrowseFeedScreen(
+          key: const ValueKey('home_browse_screen'),
+          onSearchTap: () => _selectTab('search'),
+        ),
+        key: const ValueKey('destination_home'),
+      ),
+      TabDestination(
+        id: 'search',
+        label: 'Search',
+        lineIcon: CupertinoIcons.search,
+        filledIcon: CupertinoIcons.search,
+        screen: const SearchScreen(
+          key: ValueKey('search_screen'),
+          autoFocus: false,
+        ),
+        key: const ValueKey('destination_search'),
+        tourKey: TourController.searchKey,
+      ),
+      TabDestination(
+        id: 'activity',
+        label: 'Activity',
+        lineIcon: CupertinoIcons.bolt,
+        filledIcon: CupertinoIcons.bolt_fill,
+        screen: const MyActivityScreen(key: ValueKey('activity_screen')),
+        key: const ValueKey('destination_activity'),
+        tourKey: TourController.activityKey,
+      ),
+      if (isAdmin)
+        const TabDestination(
+          id: 'admin',
+          label: 'Admin',
+          lineIcon: CupertinoIcons.shield,
+          filledIcon: CupertinoIcons.shield_fill,
+          screen: AdminDashboardScreen(
+            key: ValueKey('admin_dashboard_screen'),
+            isEmbedded: true,
+          ),
+          key: ValueKey('destination_admin'),
+        ),
+      const TabDestination(
+        id: 'profile',
+        label: 'Profile',
+        lineIcon: CupertinoIcons.person,
+        filledIcon: CupertinoIcons.person_fill,
+        screen: ProfileScreen(key: ValueKey('profile_screen')),
+        key: ValueKey('destination_profile'),
+      ),
+    ];
 
-    final List<Widget> screens = isAdmin
-        ? const [
-            BrowseFeedScreen(key: ValueKey('admin_browse_screen')),
-            AdminDashboardScreen(
-              key: ValueKey('admin_review_screen'),
-              isEmbedded: true,
-            ),
-            ProfileScreen(key: ValueKey('admin_profile_screen')),
-          ]
-        : const [
-            BrowseFeedScreen(key: ValueKey('student_browse_screen')),
-            MyActivityScreen(key: ValueKey('student_activity_screen')),
-            ProfileScreen(key: ValueKey('student_profile_screen')),
-          ];
+    // Ensure valid selectedTabId
+    final validIds = destinations.map((d) => d.id).toSet();
+    final activeTabId = validIds.contains(_selectedTabId) ? _selectedTabId : 'home';
+    final activeIndex = destinations.indexWhere((d) => d.id == activeTabId);
 
-    final selected = _currentIndex.clamp(0, screens.length - 1);
+    final shellDestinations = destinations.map((d) {
+      return NavDestinationItem(
+        id: d.id,
+        lineIcon: d.lineIcon,
+        filledIcon: d.filledIcon,
+        label: d.label,
+        tourKey: d.tourKey,
+      );
+    }).toList();
 
     final stack = IndexedStack(
-      index: selected,
-      children: screens,
+      index: activeIndex >= 0 ? activeIndex : 0,
+      children: destinations.map((d) => KeyedSubtree(
+        key: Key('tab_content_${d.id}'),
+        child: d.screen,
+      )).toList(),
     );
 
     return AppShell(
-      selectedIndex: selected,
-      onSelect: _selectTab,
+      selectedTabId: activeTabId,
+      onSelectTab: _selectTab,
+      destinations: shellDestinations,
       child: reduceMotion
           ? stack
           : FadeTransition(

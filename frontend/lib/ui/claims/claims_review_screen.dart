@@ -8,14 +8,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/constants/categories.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/empty_state_view.dart';
+import '../../core/widgets/match_highlight.dart';
 import '../../core/widgets/section_panel.dart';
 import '../../core/widgets/trust_score_badge.dart';
 import '../../data/models/claim_model.dart';
 import '../../providers/claims_provider.dart';
+import '../../providers/items_provider.dart';
 import '../chat/chat_screen.dart';
 import 'handover_screen.dart';
 
@@ -159,8 +162,22 @@ class _ClaimsReviewScreenState extends State<ClaimsReviewScreen> {
     final isDark = context.isDarkMode;
     final isApproved = claim.status == 'approved';
 
+    final item = context
+        .watch<ItemsProvider>()
+        .items
+        .where((i) => i.id == claim.itemId)
+        .firstOrNull;
+    final category = item?.category ?? claim.itemCategory;
+    final questions = [
+      AppCategories.getVerificationQuestion1(category),
+      AppCategories.getVerificationQuestion2(category),
+    ];
+    final finderAnswers = item?.hiddenFields.isNotEmpty == true
+        ? item!.hiddenFields
+        : claim.finderAnswers;
+
     return SectionPanel(
-      title: 'Claim #${claim.id.substring(0, 4)}',
+      title: 'Claim #${claim.id.length >= 4 ? claim.id.substring(0, 4) : claim.id}',
       subtitle: 'Claimant: ${claim.claimantName}',
       revealIndex: index,
       child: Column(
@@ -168,37 +185,47 @@ class _ClaimsReviewScreenState extends State<ClaimsReviewScreen> {
         children: [
           Row(
             children: [
-              Text('Claimant Trust:', style: t.smallMuted),
-              const SizedBox(width: 8),
-              TrustScoreBadge(score: claim.claimantTrustScore),
-              const Spacer(),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text('Claimant Trust:', style: t.smallMuted),
+                    TrustScoreBadge(score: claim.claimantTrustScore, isCompact: true),
+                  ],
+                ),
+              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: isApproved
-                      ? AppColors.mint.withValues(alpha: 0.2)
+                      ? AppColors.hotPink.withValues(alpha: 0.15)
                       : (isDark
-                          ? AppColors.lavender.withValues(alpha: 0.2)
-                          : AppColors.lavenderSoft),
+                          ? AppColors.navyRaised
+                          : AppColors.creamRow),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   claim.status.toUpperCase(),
                   style: isApproved
-                      ? (isDark ? t.captionMint : t.eyebrowMint)
-                      : (isDark ? t.captionLavender : t.eyebrowLavender),
+                      ? t.captionMint.copyWith(color: AppColors.hotPink, fontWeight: FontWeight.bold)
+                      : t.captionDim,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text('Secret Answers:', style: t.bodyStrong),
-          const SizedBox(height: 6),
-          for (final ans in claim.answers)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text('• $ans', style: t.body),
-            ),
+          const SizedBox(height: 14),
+
+          // Answer comparison widget for Finder
+          ClaimVerificationComparison(
+            questions: questions,
+            finderAnswers: finderAnswers,
+            claimantAnswers: claim.answers,
+            category: category,
+            isClaimant: false,
+          ),
+
           const SizedBox(height: 14),
           if (isApproved) ...[
             CustomButton(

@@ -27,6 +27,8 @@ import '../../providers/auth_provider.dart';
 import '../../providers/claims_provider.dart';
 import '../../providers/items_provider.dart';
 import '../../providers/reviews_provider.dart';
+import '../../core/constants/categories.dart';
+import '../../core/widgets/match_highlight.dart';
 import '../claims/claim_form_screen.dart';
 import '../claims/claims_review_screen.dart';
 import '../claims/finder_claim_screen.dart';
@@ -264,22 +266,41 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                     icon: CupertinoIcons.calendar,
                   ),
                   const SizedBox(height: 10),
-                  _buildDetailRow(
+                  _buildPostedByRow(
                     label: 'Posted by',
-                    value: item.posterName,
+                    posterName: item.posterName,
+                    trustScore: item.posterTrustScore,
                     icon: CupertinoIcons.person_fill,
-                    trailing: TrustScoreBadge(score: item.posterTrustScore),
                   ),
                 ],
               ),
             ),
 
-            // ── SECTION 4: FEEDBACK / REVIEWS ───────────────────────────
+            // ── SECTION 4: MY SUBMITTED PROOF (CLAIMANT ONLY) ───────────
+            if (myClaim != null)
+              SectionPanel(
+                title: 'Your Submitted Claim',
+                subtitle: 'Status: ${myClaim.status.toUpperCase()}',
+                icon: CupertinoIcons.doc_text_fill,
+                revealIndex: 3,
+                child: ClaimVerificationComparison(
+                  questions: [
+                    AppCategories.getVerificationQuestion1(item.category),
+                    AppCategories.getVerificationQuestion2(item.category),
+                  ],
+                  finderAnswers: const [], // strictly omitted for claimant
+                  claimantAnswers: myClaim.answers,
+                  category: item.category,
+                  isClaimant: true,
+                ),
+              ),
+
+            // ── SECTION 5: FEEDBACK / REVIEWS ───────────────────────────
             SectionPanel(
               title: 'Poster Trust & Feedback',
               subtitle: 'Campus handover reviews for ${item.posterName}',
               icon: CupertinoIcons.star_fill,
-              revealIndex: 3,
+              revealIndex: 4,
               child: Consumer<ReviewsProvider>(
                 builder: (context, revProv, _) {
                   final reviews = revProv.reviewsFor(item.posterId);
@@ -418,20 +439,59 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     final p = context.palette;
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 16, color: p.textDim),
         const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: t.smallMuted),
-            Text(value, style: t.bodyStrong),
-          ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: t.smallMuted),
+              Text(value, style: t.bodyStrong),
+            ],
+          ),
         ),
         if (trailing != null) ...[
-          const Spacer(),
+          const SizedBox(width: 8),
           trailing,
         ],
+      ],
+    );
+  }
+
+  Widget _buildPostedByRow({
+    required String label,
+    required String posterName,
+    required int trustScore,
+    required IconData icon,
+  }) {
+    final t = context.text;
+    final p = context.palette;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: p.textDim),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: t.smallMuted),
+              const SizedBox(height: 2),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  Text(posterName, style: t.bodyStrong),
+                  TrustScoreBadge(score: trustScore, isCompact: true),
+                ],
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
