@@ -192,10 +192,9 @@ class ClaimsProvider extends ChangeNotifier {
 
     try {
       final updated = await _repository.approveClaim(claimId);
-      final idx = _itemClaims.indexWhere((c) => c.id == claimId);
-      if (idx != -1) {
-        _itemClaims[idx] = updated;
-      }
+      final refreshed = await _repository.getClaimsForItem(updated.itemId);
+      _itemClaims = refreshed;
+      _claimsByMyItem[updated.itemId] = refreshed;
       // CRITICAL: also refresh the claimant's own list so the handover OTP
       // is visible in My Claims as soon as the finder approves — even when
       // MyActivityScreen is kept alive inside an IndexedStack.

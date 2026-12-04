@@ -8,12 +8,14 @@ class CaseProgressView extends StatefulWidget {
   final CaseProgress progress;
   final dynamic item;
   final bool compact;
+  final bool? onDarkSurface;
 
   const CaseProgressView({
     super.key,
     required this.progress,
     this.item,
     this.compact = false,
+    this.onDarkSurface,
   });
 
   @override
@@ -292,13 +294,14 @@ class _CaseProgressViewState extends State<CaseProgressView>
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = context.text;
-    final dark = p.isDark;
+    final dark = widget.onDarkSurface ?? p.isDark;
     final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-    final doneColor = dark ? AppColors.hotPink : AppColors.pinkInk;
+    final doneColor = dark ? AppColors.pinkOnDark : AppColors.pinkInk;
     final currentColor = dark ? AppColors.cream : AppColors.navy;
-    final pendingColor = p.hairline;
-    final errorColor = dark ? AppColors.error : AppColors.errorInk;
+    final pendingColor = dark ? AppColors.darkBorder : AppColors.creamBorder;
+    final errorColor = dark ? AppColors.errorInkDark : AppColors.errorInkLight;
+    final statusMutedColor = dark ? AppColors.mutedLight : AppColors.muted;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,17 +367,16 @@ class _CaseProgressViewState extends State<CaseProgressView>
         ),
         const SizedBox(height: 8),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: Text(
                 widget.progress.statusText,
                 style: t.smallMuted.copyWith(
                   color: widget.progress.isRejected
-                      ? (dark ? AppColors.error : AppColors.errorInk)
-                      : p.textDim,
+                      ? errorColor
+                      : statusMutedColor,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 8),
@@ -389,7 +391,7 @@ class _CaseProgressViewState extends State<CaseProgressView>
                   child: Icon(
                     Icons.help_outline_rounded,
                     size: 16,
-                    color: dark ? AppColors.mint : AppColors.mintInk,
+                    color: doneColor,
                   ),
                 ),
               ),

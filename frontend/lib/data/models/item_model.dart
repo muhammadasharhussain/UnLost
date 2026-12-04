@@ -2,6 +2,7 @@
 
 class ItemModel {
   final String id;
+  final int? caseNumber;
   final String type; // 'found' | 'lost'
   final String title;
   final String category;
@@ -18,6 +19,7 @@ class ItemModel {
 
   const ItemModel({
     required this.id,
+    this.caseNumber,
     required this.type,
     required this.title,
     required this.category,
@@ -57,6 +59,7 @@ class ItemModel {
 
   ItemModel copyWith({
     String? id,
+    int? caseNumber,
     String? type,
     String? title,
     String? category,
@@ -73,6 +76,7 @@ class ItemModel {
   }) {
     return ItemModel(
       id: id ?? this.id,
+      caseNumber: caseNumber ?? this.caseNumber,
       type: type ?? this.type,
       title: title ?? this.title,
       category: category ?? this.category,

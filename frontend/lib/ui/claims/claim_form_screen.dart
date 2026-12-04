@@ -120,7 +120,6 @@ class _ClaimFormScreenState extends State<ClaimFormScreen> {
     final q2 = AppCategories.getVerificationQuestion2(widget.item.category);
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Claim Found Item', style: t.h3),
         backgroundColor: Colors.transparent,

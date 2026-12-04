@@ -6,7 +6,6 @@ import 'package:student_app/core/widgets/match_highlight.dart';
 import 'package:student_app/core/widgets/trust_score_badge.dart';
 import 'package:student_app/data/repositories/app_repository.dart';
 import 'package:student_app/data/repositories/mock_app_repository.dart';
-import 'package:student_app/data/repositories/seed_data.dart';
 import 'package:student_app/providers/admin_provider.dart';
 import 'package:student_app/providers/auth_provider.dart';
 import 'package:student_app/providers/chat_provider.dart';

@@ -14,8 +14,11 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/empty_state_view.dart';
 import '../../core/widgets/match_highlight.dart';
+import '../../core/widgets/responsive_action_buttons.dart';
 import '../../core/widgets/section_panel.dart';
+import '../../core/widgets/status_pill.dart';
 import '../../core/widgets/trust_score_badge.dart';
+import '../../core/utils/status_labels.dart';
 import '../../data/models/claim_model.dart';
 import '../../providers/claims_provider.dart';
 import '../../providers/items_provider.dart';
@@ -98,7 +101,7 @@ class _ClaimsReviewScreenState extends State<ClaimsReviewScreen> {
                     );
               },
               child: Text('Reject',
-                  style: t.captionMint.copyWith(color: Colors.white)),
+                  style: t.captionMint.copyWith(color: AppColors.creamSurface)),
             ),
           ],
         );
@@ -113,10 +116,8 @@ class _ClaimsReviewScreenState extends State<ClaimsReviewScreen> {
     final t = context.text;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Review Claims (${claims.length})', style: t.h3),
-        backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.arrow_left),
@@ -151,16 +152,31 @@ class _ClaimsReviewScreenState extends State<ClaimsReviewScreen> {
 
                 // ── SECTION 2: CLAIMS QUEUE ─────────────────────────────────
                 for (int i = 0; i < claims.length; i++)
-                  _buildClaimTile(claims[i], i + 1),
+                  _buildClaimTile(claims[i], i + 1, claims),
               ],
             ),
     );
   }
 
-  Widget _buildClaimTile(ClaimModel claim, int index) {
+  Widget _buildClaimTile(ClaimModel claim, int index, List<ClaimModel> allClaims) {
     final t = context.text;
-    final isDark = context.isDarkMode;
-    final isApproved = claim.status == 'approved';
+    final p = context.palette;
+    final isApproved =
+        claim.status == 'approved' || claim.status == 'handover_pending';
+    final isResolved = claim.status == 'resolved';
+    final hasAnyApproved = allClaims.any((c) =>
+        c.status == 'approved' ||
+        c.status == 'handover_pending' ||
+        c.status == 'resolved');
+    final isClosedOther = !isApproved &&
+        !isResolved &&
+        (hasAnyApproved ||
+            (claim.isRejected &&
+                (claim.rejectionReason
+                        ?.toLowerCase()
+                        .contains('another claim was approved') ??
+                    false)));
+    final isRejected = !isClosedOther && (claim.isRejected || claim.isRejectedFake);
 
     final item = context
         .watch<ItemsProvider>()
@@ -176,43 +192,25 @@ class _ClaimsReviewScreenState extends State<ClaimsReviewScreen> {
         ? item!.hiddenFields
         : claim.finderAnswers;
 
+    final statusKey = isApproved
+        ? 'approved'
+        : (isClosedOther ? 'closed_other_approved' : claim.status);
+
     return SectionPanel(
-      title: 'Claim #${claim.id.length >= 4 ? claim.id.substring(0, 4) : claim.id}',
-      subtitle: 'Claimant: ${claim.claimantName}',
+      title: claimCardTitle(claim.claimantName),
+      subtitle: 'Verification review',
       revealIndex: index,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Expanded(
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    Text('Claimant Trust:', style: t.smallMuted),
-                    TrustScoreBadge(score: claim.claimantTrustScore, isCompact: true),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: isApproved
-                      ? AppColors.hotPink.withValues(alpha: 0.15)
-                      : (isDark
-                          ? AppColors.navyRaised
-                          : AppColors.creamRow),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  claim.status.toUpperCase(),
-                  style: isApproved
-                      ? t.captionMint.copyWith(color: AppColors.hotPink, fontWeight: FontWeight.bold)
-                      : t.captionDim,
-                ),
-              ),
+              Text('Claimant Trust:', style: t.smallMuted),
+              TrustScoreBadge(score: claim.claimantTrustScore, isCompact: true),
+              StatusPill(status: statusKey, isCompact: true),
             ],
           ),
           const SizedBox(height: 14),
@@ -229,7 +227,8 @@ class _ClaimsReviewScreenState extends State<ClaimsReviewScreen> {
           const SizedBox(height: 14),
           if (isApproved) ...[
             CustomButton(
-              text: 'Open Handover Verification',
+              text: 'Enter pickup code',
+              icon: CupertinoIcons.lock_shield,
               variant: ButtonVariant.primary,
               onPressed: () {
                 HapticFeedback.lightImpact();
@@ -241,48 +240,82 @@ class _ClaimsReviewScreenState extends State<ClaimsReviewScreen> {
                 );
               },
             ),
+          ] else if (isResolved) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: p.successChipBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.successInk),
+              ),
+              child: Text(
+                'Returned — handover completed.',
+                style: t.smallStrong.copyWith(color: p.successInk),
+              ),
+            ),
+          ] else if (isClosedOther) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: p.rowBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.hairline),
+              ),
+              child: Text(
+                'Closed: another claim was approved',
+                style: t.smallMuted,
+              ),
+            ),
+          ] else if (isRejected) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: p.errorChipBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.errorInk),
+              ),
+              child: Text(
+                claim.rejectionReason ?? 'Rejected',
+                style: t.smallStrong.copyWith(color: p.errorInk),
+              ),
+            ),
           ] else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: CustomButton(
-                    text: 'Approve',
-                    variant: ButtonVariant.primary,
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      context.read<ClaimsProvider>().approveClaim(claim.id);
-                    },
-                  ),
+            ResponsiveActionButtons(
+              buttons: [
+                ActionButtonSpec(
+                  text: 'Approve',
+                  variant: ButtonVariant.primary,
+                  onPressed: () {
+                    HapticFeedback.mediumImpact();
+                    context.read<ClaimsProvider>().approveClaim(claim.id);
+                  },
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: CustomButton(
-                    text: 'Chat',
-                    variant: ButtonVariant.secondary,
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ChatScreen(
-                            claimId: claim.id,
-                            recipientName: claim.claimantName,
-                          ),
+                ActionButtonSpec(
+                  text: 'Chat',
+                  variant: ButtonVariant.secondary,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ChatScreen(
+                          claimId: claim.id,
+                          recipientName: claim.claimantName,
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: CustomButton(
-                    text: 'Reject',
-                    variant: ButtonVariant.destructive,
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      _showRejectDialog(claim);
-                    },
-                  ),
+                ActionButtonSpec(
+                  text: 'Reject',
+                  variant: ButtonVariant.destructive,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    _showRejectDialog(claim);
+                  },
                 ),
               ],
             ),

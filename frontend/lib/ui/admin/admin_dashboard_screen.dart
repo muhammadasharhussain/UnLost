@@ -13,6 +13,8 @@ import '../../core/constants/categories.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/custom_button.dart';
+import '../../core/widgets/responsive_action_buttons.dart';
+import '../../core/utils/status_labels.dart';
 import '../../core/widgets/empty_state_view.dart';
 import '../../core/widgets/match_highlight.dart';
 import '../../core/widgets/section_panel.dart';
@@ -99,7 +101,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       .rejectPost(item.id, selectedReason);
                 },
                 child: Text('Reject',
-                    style: t.captionMint.copyWith(color: Colors.white)),
+                    style: t.captionMint.copyWith(color: AppColors.creamSurface)),
               ),
             ],
           );
@@ -160,7 +162,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       .rejectClaim(claim.id, selectedReason);
                 },
                 child: Text('Reject',
-                    style: t.captionMint.copyWith(color: Colors.white)),
+                    style: t.captionMint.copyWith(color: AppColors.creamSurface)),
               ),
             ],
           );
@@ -325,10 +327,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Admin Dashboard', style: t.h3),
-        backgroundColor: Colors.transparent,
         elevation: 0,
       ),
       body: body,
@@ -433,29 +433,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          // Footer actions: Approve / Reject / Pass
-          Row(
-            children: [
-              Expanded(
-                child: CustomButton(
-                  text: 'Approve',
-                  variant: ButtonVariant.primary,
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    admin.approvePost(item.id);
-                  },
-                ),
+          // Footer actions: Approve / Reject
+          ResponsiveActionButtons(
+            buttons: [
+              ActionButtonSpec(
+                text: 'Approve',
+                variant: ButtonVariant.primary,
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  admin.approvePost(item.id);
+                },
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: CustomButton(
-                  text: 'Reject',
-                  variant: ButtonVariant.destructive,
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    _showRejectPostDialog(item);
-                  },
-                ),
+              ActionButtonSpec(
+                text: 'Reject',
+                variant: ButtonVariant.destructive,
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  _showRejectPostDialog(item);
+                },
               ),
             ],
           ),
@@ -483,7 +478,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         : claim.finderAnswers;
 
     return SectionPanel(
-      title: 'Claim #${claim.id.length >= 4 ? claim.id.substring(0, 4) : claim.id}',
+      title: claimCardTitle(claim.claimantName),
       subtitle: 'Claim on item "${claim.itemTitle}"',
       revealIndex: index,
       child: Column(
@@ -509,28 +504,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             isClaimant: false,
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: CustomButton(
-                  text: 'Pass to Finder',
-                  variant: ButtonVariant.primary,
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    admin.passClaim(claim.id);
-                  },
-                ),
+          ResponsiveActionButtons(
+            buttons: [
+              ActionButtonSpec(
+                text: 'Pass to Finder',
+                variant: ButtonVariant.primary,
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  admin.passClaim(claim.id);
+                },
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: CustomButton(
-                  text: 'Reject',
-                  variant: ButtonVariant.destructive,
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    _showRejectClaimDialog(claim);
-                  },
-                ),
+              ActionButtonSpec(
+                text: 'Reject',
+                variant: ButtonVariant.destructive,
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  _showRejectClaimDialog(claim);
+                },
               ),
             ],
           ),

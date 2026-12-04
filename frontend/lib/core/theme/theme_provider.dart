@@ -1,6 +1,7 @@
 // lib/core/theme/theme_provider.dart
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'web_theme_sync.dart';
 
 class ThemeProvider extends ChangeNotifier {
   static const String _themePrefKey = 'unlost_theme_mode';
@@ -17,6 +18,7 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   ThemeProvider() {
+    syncPlatformThemeChrome(isDarkMode);
     _loadThemeFromPrefs();
   }
 
@@ -32,6 +34,7 @@ class ThemeProvider extends ChangeNotifier {
         } else {
           _themeMode = ThemeMode.system;
         }
+        syncPlatformThemeChrome(isDarkMode);
         notifyListeners();
       }
     } catch (_) {
@@ -50,6 +53,7 @@ class ThemeProvider extends ChangeNotifier {
   Future<void> setThemeMode(ThemeMode mode) async {
     if (_themeMode == mode) return;
     _themeMode = mode;
+    syncPlatformThemeChrome(isDarkMode);
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();

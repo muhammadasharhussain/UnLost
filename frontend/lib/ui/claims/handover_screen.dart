@@ -116,10 +116,8 @@ class _HandoverScreenState extends State<HandoverScreen> {
     final p = context.palette;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Campus Handover', style: t.h3),
-        backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.arrow_left),

@@ -22,6 +22,9 @@ class MockAppRepository implements AppRepository {
 
   bool _simulateErrors = false;
   final bool delayEnabled;
+  int _nextCaseNumber = 101;
+  final Map<String, int> _otpFailedAttempts = {};
+  static const int _maxOtpAttempts = 5;
 
   @override
   bool get simulateErrors => _simulateErrors;
@@ -235,6 +238,7 @@ class MockAppRepository implements AppRepository {
     // Core rule: both found and lost posts ALWAYS start in pending_review
     final newItem = ItemModel(
       id: 'item_${DateTime.now().millisecondsSinceEpoch}',
+      caseNumber: _nextCaseNumber++,
       type: type,
       title: title,
       category: category,
@@ -343,6 +347,21 @@ class MockAppRepository implements AppRepository {
     );
     _claims[index] = updatedClaim;
 
+    // Auto-close every other open claim on this item
+    for (int i = 0; i < _claims.length; i++) {
+      if (i == index) continue;
+      final other = _claims[i];
+      if (other.itemId == claim.itemId &&
+          !other.isRejected &&
+          !other.isRejectedFake &&
+          other.status != 'resolved') {
+        _claims[i] = other.copyWith(
+          status: 'rejected',
+          rejectionReason: 'Closed: another claim was approved',
+        );
+      }
+    }
+
     // Item also moves to handover_pending; it becomes resolved only after the
     // finder enters the correct code in confirmHandover.
     final itemIdx = _items.indexWhere((i) => i.id == claim.itemId);
@@ -401,11 +420,21 @@ class MockAppRepository implements AppRepository {
     if (index == -1) throw Exception('Claim not found');
 
     final claim = _claims[index];
-    if (claim.handoverOtp != null && claim.handoverOtp != otp.trim()) {
+    final usedAttempts = _otpFailedAttempts[claimId] ?? 0;
+    if (usedAttempts >= _maxOtpAttempts) {
       throw Exception(
-        'Invalid 6-digit handover code. Please ask claimant to re-read code aloud.',
+        'Too many failed attempts (0 attempts left). Please contact campus admin.',
       );
     }
+    if (claim.handoverOtp != null && claim.handoverOtp != otp.trim()) {
+      final nextUsed = usedAttempts + 1;
+      _otpFailedAttempts[claimId] = nextUsed;
+      final left = _maxOtpAttempts - nextUsed;
+      throw Exception(
+        'Invalid 6-digit handover code. $left attempt${left == 1 ? '' : 's'} left.',
+      );
+    }
+    _otpFailedAttempts.remove(claimId);
 
     final updatedClaim = claim.copyWith(status: 'resolved');
     _claims[index] = updatedClaim;

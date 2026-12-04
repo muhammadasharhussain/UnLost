@@ -105,9 +105,9 @@ void main() {
       expect(AppColors.cream, const Color(0xFFF6EFE0));
       expect(AppColors.creamSurface, const Color(0xFFFFFBF2));
       expect(AppColors.creamRow, const Color(0xFFEFE6D2));
-      expect(AppColors.creamBorder, const Color(0xFFE3D8BD));
+      expect(AppColors.creamBorder, const Color(0xFF8A7F68));
       expect(AppColors.hotPink, const Color(0xFFFF3D8B));
-      expect(AppColors.pinkInk, const Color(0xFFC4005F));
+      expect(AppColors.pinkInk, const Color(0xFFA80052));
     });
 
     test('Luminance and contrast ratios meet 4.5:1 requirement', () {

@@ -139,7 +139,6 @@ class _SearchScreenState extends State<SearchScreen> {
     final isSearching = _query.trim().isNotEmpty || _typeFilter != 'all' || _categoryFilter != 'all';
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: ListView(
@@ -294,10 +293,10 @@ class _SearchScreenState extends State<SearchScreen> {
                               ? CupertinoIcons.checkmark_circle_fill
                               : CupertinoIcons.search,
                           iconBg: results[i].isFound
-                              ? (isDark ? AppColors.navyRaised : AppColors.creamRow)
+                              ? p.rowBg
                               : (isDark ? AppColors.navyRaised : AppColors.navy),
                           iconColor: results[i].isFound
-                              ? AppColors.hotPink
+                              ? p.pinkText
                               : AppColors.cream,
                           trailing: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

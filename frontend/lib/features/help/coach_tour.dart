@@ -220,9 +220,10 @@ class _CoachTourOverlayState extends State<CoachTourOverlay>
       _pulseController.repeat(reverse: true);
     }
 
-    // Lavender-soft tooltip card: Indigo-deep text on lavender-soft passes > 12:1
-    final cardTheme = AppTheme.light();
-    final t = AppText(UnlostPalette.light);
+    final isDark = context.isDarkMode;
+    final p = isDark ? UnlostPalette.dark : UnlostPalette.light;
+    final cardTheme = isDark ? AppTheme.dark() : AppTheme.light();
+    final t = AppText(p);
 
     final targetCenter =
         liveRect != null ? liveRect.center : Offset(size.width / 2, size.height / 2);
@@ -297,17 +298,17 @@ class _CoachTourOverlayState extends State<CoachTourOverlay>
                   child: Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: AppColors.creamSurface,
+                      color: p.panel,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: AppColors.hotPink,
                         width: 1.5,
                       ),
-                      boxShadow: const [
+                      boxShadow: [
                         BoxShadow(
-                          color: Color(0x66000000),
+                          color: p.shadow,
                           blurRadius: 24,
-                          offset: Offset(0, 12),
+                          offset: const Offset(0, 12),
                         ),
                       ],
                     ),
@@ -322,14 +323,14 @@ class _CoachTourOverlayState extends State<CoachTourOverlay>
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
-                                color: AppColors.white,
+                                color: p.rowBg,
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: AppColors.lightBorder),
+                                border: Border.all(color: p.hairline),
                               ),
                               child: Icon(
                                 step.icon,
                                 size: 20,
-                                color: AppColors.indigoDeep,
+                                color: p.text,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -371,8 +372,8 @@ class _CoachTourOverlayState extends State<CoachTourOverlay>
                                   height: 8,
                                   decoration: BoxDecoration(
                                     color: active
-                                        ? AppColors.mintInk
-                                        : AppColors.indigoDeep.withValues(alpha: 0.25),
+                                        ? p.pinkText
+                                        : p.hairline,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 );
@@ -392,8 +393,8 @@ class _CoachTourOverlayState extends State<CoachTourOverlay>
                             ElevatedButton(
                               onPressed: _next,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.navy,
-                                foregroundColor: AppColors.cream,
+                                backgroundColor: p.invertedFill,
+                                foregroundColor: p.invertedText,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 20,
                                   vertical: 12,
@@ -405,7 +406,7 @@ class _CoachTourOverlayState extends State<CoachTourOverlay>
                                     ? 'Next'
                                     : 'Done',
                                 style: t.smallStrong.copyWith(
-                                  color: AppColors.cream,
+                                  color: p.invertedText,
                                 ),
                               ),
                             ),

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/app_backdrop.dart';
+import '../../core/widgets/staggered_reveal.dart';
 import '../../core/widgets/unlost_wordmark.dart';
 import '../../providers/auth_provider.dart';
 import '../home/main_shell_screen.dart';
@@ -35,11 +35,11 @@ class _SplashGateScreenState extends State<SplashGateScreen> {
     final auth = context.read<AuthProvider>();
     if (auth.isLoggedIn) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainShellScreen()),
+        FadeThroughRoute(builder: (_) => const MainShellScreen()),
       );
     } else {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        FadeThroughRoute(builder: (_) => const LoginScreen()),
       );
     }
   }
@@ -48,10 +48,8 @@ class _SplashGateScreenState extends State<SplashGateScreen> {
   Widget build(BuildContext context) {
     final t = context.text;
 
-    return AppBackdrop(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Center(
+    return Scaffold(
+      body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -72,7 +70,6 @@ class _SplashGateScreenState extends State<SplashGateScreen> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }

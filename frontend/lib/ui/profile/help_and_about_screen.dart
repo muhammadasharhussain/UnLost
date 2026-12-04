@@ -148,7 +148,6 @@ class HelpAndAboutScreen extends StatelessWidget {
     final p = context.palette;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Help & About', style: t.h3),
         backgroundColor: Colors.transparent,

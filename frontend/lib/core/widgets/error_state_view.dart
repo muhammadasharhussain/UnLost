@@ -1,6 +1,5 @@
 // lib/core/widgets/error_state_view.dart
 import 'package:flutter/cupertino.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import 'custom_button.dart';
 
@@ -34,17 +33,17 @@ class ErrorStateView extends StatelessWidget {
               width: 88,
               height: 88,
               decoration: BoxDecoration(
-                color: AppColors.errorBg,
+                color: context.palette.errorChipBg,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: AppColors.error.withValues(alpha: 0.35),
+                  color: context.palette.errorInk,
                   width: 1,
                 ),
               ),
-              child: const Icon(
+              child: Icon(
                 CupertinoIcons.exclamationmark_triangle_fill,
                 size: 32,
-                color: AppColors.error,
+                color: context.palette.errorInk,
               ),
             ),
             const SizedBox(height: 20),

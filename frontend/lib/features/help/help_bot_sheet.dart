@@ -122,10 +122,10 @@ class _HelpBotSheetState extends State<HelpBotSheet> {
     final p = context.palette;
     final t = context.text;
     final isDark = p.isDark;
-    final cardBg = isDark ? AppColors.darkCard : AppColors.white;
+    final cardBg = p.panel;
     final border = p.hairline;
-    final botAccent = isDark ? AppColors.mint : AppColors.mintInk;
-    final actionAccent = AppColors.mint;
+    final botAccent = p.pinkText;
+    final actionAccent = AppColors.hotPink;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
@@ -223,8 +223,8 @@ class _HelpBotSheetState extends State<HelpBotSheet> {
                       ),
                       decoration: BoxDecoration(
                         color: msg.isUser
-                            ? (isDark ? botAccent : AppColors.mintInk)
-                            : (isDark ? AppColors.indigo : AppColors.lavenderSoft),
+                            ? (isDark ? AppColors.hotPink : AppColors.navy)
+                            : p.rowBg,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: msg.isUser ? Colors.transparent : border,
@@ -237,7 +237,7 @@ class _HelpBotSheetState extends State<HelpBotSheet> {
                             msg.text,
                             style: t.body.copyWith(
                               color: msg.isUser
-                                  ? (isDark ? AppColors.onMint : AppColors.white)
+                                  ? (isDark ? AppColors.onPink : AppColors.creamSurface)
                                   : p.text,
                             ),
                           ),

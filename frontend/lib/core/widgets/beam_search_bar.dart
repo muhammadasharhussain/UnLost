@@ -11,7 +11,7 @@ class BeamColors {
   static const Color lightFill = AppColors.creamSurface;
   static const Color lightBorder = AppColors.creamBorder;
 
-  static const Color darkHint = AppColors.darkTextTertiary;
+  static const Color darkHint = AppColors.mutedLight;
   static const Color lightHint = AppColors.muted;
 
   static Color fill(bool dark) => dark ? darkFill : lightFill;
@@ -91,7 +91,7 @@ class _BeamSearchBarState extends State<BeamSearchBar> {
         child: Row(
           children: [
             const SizedBox(width: 16),
-            Icon(CupertinoIcons.search, size: 20, color: _isFocused ? AppColors.hotPink : BeamColors.hint(dark)),
+            Icon(CupertinoIcons.search, size: 20, color: _isFocused ? p.pinkText : BeamColors.hint(dark)),
             const SizedBox(width: 12),
             Expanded(
               child: TextField(

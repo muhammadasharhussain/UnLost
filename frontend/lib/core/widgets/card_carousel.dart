@@ -56,12 +56,30 @@ class _CardCarouselState extends State<CardCarousel> {
     if (widget.children.isEmpty) return const SizedBox.shrink();
 
     final isDark = context.isDarkMode;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+
+    // Under narrow widths (< 360px) or large text scales (> 1.15x), stack cards
+    // vertically so multi-line wrapped status text never overflows a fixed height.
+    if (screenWidth < 360.0 || textScale > 1.15) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < widget.children.length; i++) ...[
+            widget.children[i],
+            if (i < widget.children.length - 1) SizedBox(height: widget.gap),
+          ],
+        ],
+      );
+    }
+
+    final effectiveHeight = math.max(widget.height ?? 330.0, 360.0);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: widget.height ?? 230,
+          height: effectiveHeight,
           child: PageView.builder(
             controller: _pageController,
             padEnds: false,

@@ -56,7 +56,7 @@ class HighlightedAnswer extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = context.text;
-    final matchedColor = p.isDark ? AppColors.hotPink : AppColors.pinkInk;
+    final matchedColor = p.pinkText;
     final missingColor = p.isDark ? AppColors.cream : AppColors.navy;
 
     if (text.trim().isEmpty) {
@@ -115,7 +115,7 @@ class MatchLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = context.text;
-    final matchedColor = p.isDark ? AppColors.hotPink : AppColors.pinkInk;
+    final matchedColor = p.pinkText;
     final missingColor = p.isDark ? AppColors.cream : AppColors.navy;
 
     Widget chip(String label, Color color) => Row(
@@ -216,6 +216,12 @@ class ClaimVerificationComparison extends StatelessWidget {
     );
 
     final scoreColor = matchResult.band == MatchBand.strong
+        ? p.successInk
+        : (matchResult.band == MatchBand.partial ? p.warningInk : p.errorInk);
+    final scoreChipBg = matchResult.band == MatchBand.strong
+        ? p.successChipBg
+        : (matchResult.band == MatchBand.partial ? p.warningChipBg : p.errorChipBg);
+    final scoreBadgeBg = matchResult.band == MatchBand.strong
         ? AppColors.success
         : (matchResult.band == MatchBand.partial ? AppColors.warning : AppColors.error);
 
@@ -230,9 +236,9 @@ class ClaimVerificationComparison extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: scoreColor.withValues(alpha: 0.12),
+            color: scoreChipBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: scoreColor.withValues(alpha: 0.4), width: 1.5),
+            border: Border.all(color: scoreColor, width: 1.5),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,37 +246,42 @@ class ClaimVerificationComparison extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        matchResult.band == MatchBand.strong
-                            ? CupertinoIcons.checkmark_seal_fill
-                            : (matchResult.band == MatchBand.partial
-                                ? CupertinoIcons.exclamationmark_triangle_fill
-                                : CupertinoIcons.xmark_shield_fill),
-                        size: 20,
-                        color: scoreColor,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${matchResult.band.label.toUpperCase()} MATCH',
-                        style: t.h3.copyWith(color: scoreColor),
-                      ),
-                    ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(
+                          matchResult.band == MatchBand.strong
+                              ? CupertinoIcons.checkmark_seal_fill
+                              : (matchResult.band == MatchBand.partial
+                                  ? CupertinoIcons.exclamationmark_triangle_fill
+                                  : CupertinoIcons.xmark_shield_fill),
+                          size: 20,
+                          color: scoreColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${matchResult.band.label.toUpperCase()} MATCH',
+                            style: t.h3.copyWith(color: scoreColor),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: scoreColor,
+                      color: scoreBadgeBg,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '${matchResult.score}%',
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontFamily: AppText.monoFamily,
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
-                        color: Colors.white,
+                        color: AppColors.creamSurface,
                       ),
                     ),
                   ),
@@ -280,12 +291,12 @@ class ClaimVerificationComparison extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(CupertinoIcons.info_circle_fill, size: 14, color: AppColors.warning),
+                    Icon(CupertinoIcons.info_circle_fill, size: 14, color: p.warningInk),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         'Low confidence: Answers are brief or generic. Request more details if unsure.',
-                        style: t.captionDim.copyWith(color: AppColors.warning),
+                        style: t.captionDim.copyWith(color: p.warningInk),
                       ),
                     ),
                   ],
@@ -333,10 +344,10 @@ class ClaimVerificationComparison extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: qResult.score >= 70
-                              ? AppColors.success.withValues(alpha: 0.2)
+                              ? p.successChipBg
                               : (qResult.score >= 40
-                                  ? AppColors.warning.withValues(alpha: 0.2)
-                                  : AppColors.error.withValues(alpha: 0.2)),
+                                  ? p.warningChipBg
+                                  : p.errorChipBg),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -346,8 +357,8 @@ class ClaimVerificationComparison extends StatelessWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color: qResult.score >= 70
-                                ? AppColors.success
-                                : (qResult.score >= 40 ? AppColors.warning : AppColors.error),
+                                ? p.successInk
+                                : (qResult.score >= 40 ? p.warningInk : p.errorInk),
                           ),
                         ),
                       ),
@@ -414,16 +425,21 @@ class ClaimVerificationComparison extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: AppColors.success.withValues(alpha: 0.15),
+                            color: p.successChipBg,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.success.withValues(alpha: 0.4)),
+                            border: Border.all(color: p.successInk),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(CupertinoIcons.checkmark, size: 10, color: AppColors.success),
+                              Icon(CupertinoIcons.checkmark, size: 10, color: p.successInk),
                               const SizedBox(width: 4),
-                              Text(tok, style: t.captionDim.copyWith(color: AppColors.success, fontWeight: FontWeight.bold)),
+                              Flexible(
+                                child: Text(
+                                  tok,
+                                  style: t.captionDim.copyWith(color: p.successInk, fontWeight: FontWeight.bold),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -431,16 +447,21 @@ class ClaimVerificationComparison extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: AppColors.hotPink.withValues(alpha: 0.15),
+                            color: p.pinkChipBg,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.hotPink.withValues(alpha: 0.4)),
+                            border: Border.all(color: p.pinkText),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(CupertinoIcons.xmark, size: 10, color: AppColors.hotPink),
+                              Icon(CupertinoIcons.xmark, size: 10, color: p.pinkText),
                               const SizedBox(width: 4),
-                              Text(tok, style: t.captionDim.copyWith(color: AppColors.hotPink, fontWeight: FontWeight.bold)),
+                              Flexible(
+                                child: Text(
+                                  tok,
+                                  style: t.captionDim.copyWith(color: p.pinkText, fontWeight: FontWeight.bold),
+                                ),
+                              ),
                             ],
                           ),
                         ),

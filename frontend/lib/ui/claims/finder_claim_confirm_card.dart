@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/custom_button.dart';
+import '../../core/widgets/responsive_action_buttons.dart';
 import '../../data/models/claim_model.dart';
 import '../../features/reviews/review_sheet.dart';
 import '../../providers/auth_provider.dart';
@@ -127,7 +128,7 @@ class _FinderClaimConfirmCardState extends State<FinderClaimConfirmCard> {
         color: p.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: p.foundChipText.withValues(alpha: 0.6),
+          color: p.pinkText,
           width: 1.5,
         ),
       ),
@@ -140,15 +141,13 @@ class _FinderClaimConfirmCardState extends State<FinderClaimConfirmCard> {
               Icon(
                 CupertinoIcons.hand_raised_fill,
                 size: 14,
-                color: p.foundChipText,
+                color: p.pinkText,
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   '${claim.claimantName.split(' ').first.toUpperCase()} SAYS: I FOUND THIS',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.eyebrow.copyWith(color: p.foundChipText),
+                  style: t.eyebrow.copyWith(color: p.pinkText),
                 ),
               ),
             ],
@@ -162,26 +161,20 @@ class _FinderClaimConfirmCardState extends State<FinderClaimConfirmCard> {
           ),
           if (open) ...[
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: CustomButton(
-                    text: 'This is mine',
-                    icon: CupertinoIcons.checkmark_alt,
-                    height: 44,
-                    isLoading: _busy,
-                    onPressed: _busy ? null : () => _answer(true),
-                    variant: ButtonVariant.primary,
-                  ),
+            ResponsiveActionButtons(
+              minHeight: 46,
+              buttons: [
+                ActionButtonSpec(
+                  text: 'This is mine',
+                  icon: CupertinoIcons.checkmark_alt,
+                  isLoading: _busy,
+                  onPressed: _busy ? null : () => _answer(true),
+                  variant: ButtonVariant.primary,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CustomButton(
-                    text: 'Not mine',
-                    height: 44,
-                    onPressed: _busy ? null : () => _answer(false),
-                    variant: ButtonVariant.secondary,
-                  ),
+                ActionButtonSpec(
+                  text: 'Not mine',
+                  onPressed: _busy ? null : () => _answer(false),
+                  variant: ButtonVariant.secondary,
                 ),
               ],
             ),
