@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/status_labels.dart';
 import '../../core/widgets/card_carousel.dart';
 import '../../core/widgets/case_card.dart';
 import '../../core/widgets/list_row.dart';
@@ -72,7 +73,6 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
         .toList();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: AppColors.navy,
         backgroundColor: isDark ? AppColors.navyDeep : AppColors.creamSurface,
@@ -442,7 +442,7 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
         revealIndex: 0,
         child: items.length <= 4
             ? CardCarousel(
-                height: 290,
+                height: 250,
                 children: [
                   for (final item in items)
                     CaseCard(
@@ -465,13 +465,16 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
                   for (int i = 0; i < items.length; i++) ...[
                     ListRow(
                       title: items[i].title,
-                      subtitle:
-                          'Case #${items[i].id.length >= 4 ? items[i].id.substring(0, 4) : items[i].id} • ${items[i].area} • ${DateFormat('MMM d').format(items[i].dateTime)}',
+                      subtitle: [
+                        if (caseNumberLabel(items[i]) != null) caseNumberLabel(items[i])!,
+                        items[i].area,
+                        DateFormat('MMM d').format(items[i].dateTime),
+                      ].join(' • '),
                       icon: items[i].isFound ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.search,
                       iconBg: items[i].isFound
                           ? (isDark ? AppColors.navyRaised : AppColors.creamRow)
                           : (isDark ? AppColors.navyRaised : AppColors.navy),
-                      iconColor: items[i].isFound ? AppColors.hotPink : AppColors.cream,
+                      iconColor: items[i].isFound ? context.palette.pinkText : AppColors.cream,
                       onTap: () {
                         HapticFeedback.lightImpact();
                         Navigator.push(
@@ -497,7 +500,7 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
     required IconData icon,
     required List<ClaimModel> claims,
   }) {
-    final isDark = context.isDarkMode;
+    final p = context.palette;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -513,25 +516,26 @@ class _MyActivityScreenState extends State<MyActivityScreen> {
               ListRow(
                 title: claims[i].itemTitle,
                 subtitle:
-                    'Claim #${claims[i].id.length >= 4 ? claims[i].id.substring(0, 4) : claims[i].id} • ${claims[i].status.replaceAll('_', ' ').toUpperCase()}',
+                    '${claimCardTitle(claims[i].claimantName)} • ${friendlyStatusLabel(claims[i].status)}',
                 icon: CupertinoIcons.doc_text_fill,
-                iconBg: isDark ? AppColors.navyRaised : AppColors.creamRow,
-                iconColor: AppColors.hotPink,
+                iconBg: p.rowBg,
+                iconColor: p.pinkText,
                 trailing: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: claims[i].isApproved
-                        ? AppColors.hotPink.withValues(alpha: 0.15)
-                        : (isDark ? AppColors.navyRaised : AppColors.creamRow),
+                        ? p.pinkChipBg
+                        : p.rowBg,
                     borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: claims[i].isApproved ? p.pinkText : p.hairline),
                   ),
                   child: Text(
-                    claims[i].status.toUpperCase(),
+                    friendlyStatusLabel(claims[i].status),
                     style: TextStyle(
                       fontFamily: AppText.monoFamily,
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: claims[i].isApproved ? AppColors.hotPink : (isDark ? AppColors.cream : AppColors.navy),
+                      color: claims[i].isApproved ? p.pinkText : p.text,
                     ),
                   ),
                 ),

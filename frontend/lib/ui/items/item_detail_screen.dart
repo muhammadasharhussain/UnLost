@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import '../../core/case_progress_logic.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/status_labels.dart';
 import '../../core/widgets/case_progress.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/section_panel.dart';
@@ -33,7 +34,6 @@ import '../claims/claim_form_screen.dart';
 import '../claims/claims_review_screen.dart';
 import '../claims/finder_claim_screen.dart';
 import '../claims/handover_screen.dart';
-import '../../features/reviews/review_sheet.dart';
 
 class ItemDetailScreen extends StatefulWidget {
   final String itemId;
@@ -92,23 +92,24 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = context.isDarkMode;
     final p = context.palette;
     final t = context.text;
     final auth = context.watch<AuthProvider>();
+    final itemsProv = context.watch<ItemsProvider>();
     final claimsProv = context.watch<ClaimsProvider>();
     final user = auth.currentUser;
     final userId = user?.id ?? '';
     final isAdmin = user?.isAdmin == true;
 
-    final item = _item;
+    final providerItem = [...itemsProv.items, ...itemsProv.myItems]
+        .where((i) => i.id == widget.itemId)
+        .firstOrNull;
+    final item = providerItem ?? _item;
 
-    if (_isLoading) {
+    if (_isLoading && item == null) {
       return Scaffold(
-        backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: const Text('Item Details'),
-          backgroundColor: Colors.transparent,
           elevation: 0,
         ),
         body: const Center(
@@ -119,10 +120,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
     if (item == null || _error != null) {
       return Scaffold(
-        backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: const Text('Item Details'),
-          backgroundColor: Colors.transparent,
           elevation: 0,
         ),
         body: Center(
@@ -144,27 +143,30 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     final isOwner = item.posterId == userId;
     final canClaim = !isOwner && !isAdmin && myClaim == null && !item.isResolved;
 
+    final stickyButton =
+        _buildStickyActionButton(context, item, canClaim, isOwner, myClaim);
+
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(item.title, style: t.h3),
-        backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(CupertinoIcons.arrow_left),
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : AppColors.creamSurface,
-            border: Border(top: BorderSide(color: p.hairline)),
-          ),
-          child: _buildStickyActionButton(context, item, canClaim, isOwner, myClaim),
-        ),
-      ),
+      bottomNavigationBar: stickyButton == null
+          ? null
+          : SafeArea(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                decoration: BoxDecoration(
+                  color: p.panel,
+                  border: Border(top: BorderSide(color: p.hairline)),
+                ),
+                child: stickyButton,
+              ),
+            ),
       body: RefreshIndicator(
         color: AppColors.hotPink,
         onRefresh: () async {
@@ -183,17 +185,17 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       StatusPill(status: item.status),
-                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? AppColors.navyRaised
-                              : AppColors.creamRow,
+                          color: p.rowBg,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -201,16 +203,14 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                           style: t.captionDim,
                         ),
                       ),
-                      if (item.isHighValue) ...[
-                        const SizedBox(width: 8),
+                      if (item.isHighValue)
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.navyRaised
-                                : AppColors.creamRow,
+                            color: p.pinkChipBg,
                             borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: p.pinkText),
                           ),
                           child: Text(
                             'HIGH VALUE',
@@ -218,11 +218,10 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                               fontFamily: AppText.monoFamily,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.hotPink,
+                              color: p.pinkText,
                             ),
                           ),
                         ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -280,7 +279,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             if (myClaim != null)
               SectionPanel(
                 title: 'Your Submitted Claim',
-                subtitle: 'Status: ${myClaim.status.toUpperCase()}',
+                subtitle: 'Status: ${friendlyStatusLabel(myClaim.status)}',
                 icon: CupertinoIcons.doc_text_fill,
                 revealIndex: 3,
                 child: ClaimVerificationComparison(
@@ -326,15 +325,18 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     );
   }
 
-  Widget _buildStickyActionButton(
+  Widget? _buildStickyActionButton(
     BuildContext context,
     ItemModel item,
     bool canClaim,
     bool isOwner,
     ClaimModel? myClaim,
   ) {
-    final claims = context.read<ClaimsProvider>().claimsFor(item.id);
+    final claims = context.watch<ClaimsProvider>().claimsFor(item.id);
     final isResolved = item.isResolved;
+
+    // Hidden when resolved
+    if (isResolved) return null;
 
     if (canClaim) {
       return CustomButton(
@@ -361,24 +363,58 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       );
     }
 
-    if (isOwner && claims.isNotEmpty) {
-      return CustomButton(
-        text: 'Review ${claims.length} Claim(s)',
-        variant: ButtonVariant.primary,
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ClaimsReviewScreen(itemId: item.id),
-            ),
-          ).then((_) => _loadItem(silent: true));
-        },
-      );
+    if (isOwner) {
+      final approvedClaim = claims
+          .where((c) => c.status == 'approved' || c.status == 'handover_pending')
+          .firstOrNull;
+      if (approvedClaim != null || item.isHandoverPending) {
+        return CustomButton(
+          text: 'Complete handover',
+          icon: CupertinoIcons.lock_shield,
+          variant: ButtonVariant.primary,
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            if (approvedClaim != null) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => HandoverScreen(claimId: approvedClaim.id),
+                ),
+              ).then((_) => _loadItem(silent: true));
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ClaimsReviewScreen(itemId: item.id),
+                ),
+              ).then((_) => _loadItem(silent: true));
+            }
+          },
+        );
+      }
+
+      final pendingClaims = claims
+          .where((c) => !c.isRejected && !c.isRejectedFake && c.status != 'resolved')
+          .toList();
+      if (pendingClaims.isNotEmpty) {
+        return CustomButton(
+          text: 'Review ${pendingClaims.length} claim(s)',
+          variant: ButtonVariant.primary,
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ClaimsReviewScreen(itemId: item.id),
+              ),
+            ).then((_) => _loadItem(silent: true));
+          },
+        );
+      }
     }
 
     if (myClaim != null) {
-      if (myClaim.isApproved && !isResolved) {
+      if ((myClaim.isApproved || myClaim.status == 'handover_pending')) {
         return CustomButton(
           text: 'View Pickup Code (${myClaim.handoverOtp ?? "Ready"})',
           variant: ButtonVariant.primary,
@@ -393,14 +429,15 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           },
         );
       }
+      final friendly = friendlyStatusLabel(myClaim.status);
       return CustomButton(
-        text: 'View Your Claim (${myClaim.status.toUpperCase()})',
+        text: 'Your Claim: $friendly',
         variant: ButtonVariant.secondary,
         onPressed: () {
           HapticFeedback.lightImpact();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Your claim is currently: ${myClaim.status}'),
+              content: Text('Your claim status: $friendly'),
               duration: const Duration(seconds: 2),
             ),
           );
@@ -408,25 +445,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       );
     }
 
-    if (isResolved) {
-      return CustomButton(
-        text: 'Leave Feedback & Review',
-        variant: ButtonVariant.primary,
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          ReviewSheet.show(
-            context,
-            caseId: item.id,
-            viewerId: item.posterId,
-            aboutUserId: item.posterId,
-            aboutName: item.posterName,
-          );
-        },
-      );
-    }
-
-    // If viewing own item with no claims, or general viewer where no action applies
-    return const SizedBox.shrink();
+    return null;
   }
 
   Widget _buildDetailRow({

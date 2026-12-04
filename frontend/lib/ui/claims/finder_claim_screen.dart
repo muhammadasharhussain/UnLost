@@ -108,7 +108,6 @@ class _FinderClaimScreenState extends State<FinderClaimScreen> {
     final p = context.palette;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Found Missing Item', style: t.h3),
         backgroundColor: Colors.transparent,

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
+import 'core/theme/web_theme_sync.dart';
 import 'data/repositories/app_repository.dart';
 import 'data/repositories/mock_app_repository.dart';
 import 'providers/admin_provider.dart';
@@ -64,6 +65,7 @@ class UnlostApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
+    syncPlatformThemeChrome(themeProvider.isDarkMode);
 
     return MaterialApp(
       title: 'UnLost',
@@ -106,7 +108,7 @@ class UnlostApp extends StatelessWidget {
                 borderRadius: BorderRadius.circular(28.0),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.12),
+                    color: (isDark ? UnlostPalette.dark : UnlostPalette.light).shadow,
                     blurRadius: 36,
                     spreadRadius: 2,
                     offset: const Offset(0, 10),

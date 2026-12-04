@@ -1,8 +1,7 @@
 // lib/core/widgets/status_pill.dart
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../utils/status_labels.dart';
 
 class StatusPill extends StatelessWidget {
   final String status;
@@ -18,82 +17,67 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final p = context.palette;
     final t = context.text;
     Color bg;
     Color fg;
     IconData icon;
-    String label;
 
     switch (status.toLowerCase()) {
       case 'pending_review':
-        bg = AppColors.warningBg;
-        fg = AppColors.warning;
+        bg = p.warningChipBg;
+        fg = p.warningInk;
         icon = CupertinoIcons.hourglass;
-        label = customLabel ?? 'Under review';
         break;
       case 'awaiting_admin':
-        bg = AppColors.infoBg;
-        fg = AppColors.info;
+        bg = p.infoChipBg;
+        fg = p.infoInk;
         icon = CupertinoIcons.shield;
-        label = customLabel ?? 'Awaiting admin';
         break;
       case 'passed_to_finder':
-        bg = AppColors.infoBg;
-        fg = AppColors.info;
+        bg = p.infoChipBg;
+        fg = p.infoInk;
         icon = CupertinoIcons.person_crop_circle_badge_checkmark;
-        label = customLabel ?? 'Passed to finder';
         break;
       case 'active':
       case 'approved':
-        bg = AppColors.successBg;
-        fg = AppColors.success;
+        bg = p.successChipBg;
+        fg = p.successInk;
         icon = CupertinoIcons.checkmark_circle;
-        label = customLabel ?? 'Approved';
         break;
       case 'claim_pending':
-        bg = AppColors.infoBg;
-        fg = AppColors.info;
+        bg = p.infoChipBg;
+        fg = p.infoInk;
         icon = CupertinoIcons.doc_text_search;
-        label = customLabel ?? 'Claim in review';
         break;
       case 'handover_pending':
-        bg = AppColors.warningBg;
-        fg = AppColors.warning;
+        bg = p.warningChipBg;
+        fg = p.warningInk;
         icon = CupertinoIcons.lock_shield;
-        label = customLabel ?? 'Handover pending';
         break;
       case 'resolved':
-        bg = AppColors.successBg;
-        fg = AppColors.success;
+        bg = p.successChipBg;
+        fg = p.successInk;
         icon = CupertinoIcons.check_mark_circled;
-        label = customLabel ?? 'Returned';
         break;
       case 'rejected':
-        bg = AppColors.errorBg;
-        fg = AppColors.error;
+      case 'closed_other_approved':
+        bg = p.errorChipBg;
+        fg = p.errorInk;
         icon = CupertinoIcons.xmark_circle;
-        label = customLabel ?? 'Rejected';
         break;
       case 'rejected_fake':
-        bg = AppColors.errorBg;
-        fg = AppColors.error;
+        bg = p.errorChipBg;
+        fg = p.errorInk;
         icon = CupertinoIcons.exclamationmark_triangle;
-        label = customLabel ?? 'Flagged fake';
         break;
       default:
-        bg = brightness == Brightness.dark
-            ? AppColors.darkCardSubtle
-            : AppColors.lightCardSubtle;
-        fg = brightness == Brightness.dark
-            ? AppColors.darkTextSecondary
-            : AppColors.lightTextSecondary;
+        bg = p.rowBg;
+        fg = p.textDim;
         icon = CupertinoIcons.info_circle;
-        label = customLabel ?? status;
     }
 
-    final tint = fg;
-    fg = AppColors.readable(fg, brightness);
+    final label = customLabel ?? friendlyStatusLabel(status);
 
     return Container(
       padding: EdgeInsets.symmetric(
@@ -103,7 +87,7 @@ class StatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: tint.withValues(alpha: 0.30), width: 1),
+        border: Border.all(color: fg, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -112,9 +96,7 @@ class StatusPill extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              label.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              label,
               style: t.eyebrow.copyWith(color: fg),
             ),
           ),

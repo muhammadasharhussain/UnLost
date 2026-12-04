@@ -1,46 +1,72 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="UnLost — Campus Lost &amp; Found">
+
+  <!-- Active theme color (dynamically updated by Flutter when theme toggles) -->
+  <meta name="theme-color" content="#F6EFE0">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="student_app">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="UnLost">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>student_app</title>
+  <title>UnLost</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #F6EFE0;
+      overscroll-behavior: none;
+    }
+    @media (prefers-color-scheme: dark) {
+      html, body {
+        background-color: #07122B;
+      }
+    }
+  </style>
+  <script>
+    window.unlostSyncTheme = function(isDark, hexColor) {
+      try {
+        document.documentElement.style.backgroundColor = hexColor;
+        if (document.body) document.body.style.backgroundColor = hexColor;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (!meta) {
+          meta = document.createElement('meta');
+          meta.setAttribute('name', 'theme-color');
+          document.head.appendChild(meta);
+        }
+        meta.setAttribute('content', hexColor);
+        var iosMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+        if (iosMeta) {
+          iosMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
+        }
+      } catch (e) {}
+    };
+    (function() {
+      try {
+        var saved = localStorage.getItem('flutter.unlost_theme_mode');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var isDark = saved === '"dark"' || saved === 'dark' || ((!saved || saved === '"system"' || saved === 'system') && prefersDark);
+        window.unlostSyncTheme(isDark, isDark ? '#07122B' : '#F6EFE0');
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

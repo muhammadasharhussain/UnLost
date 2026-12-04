@@ -65,14 +65,12 @@ class AppShell extends StatelessWidget {
       builder: (ctx) => Container(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.white,
+          color: p.panel,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border.all(color: p.hairline, width: 1.0),
           boxShadow: [
             BoxShadow(
-              color: isDark
-                  ? Colors.black.withValues(alpha: 0.4)
-                  : Colors.black.withValues(alpha: 0.1),
+              color: p.shadow,
               blurRadius: 24,
               offset: const Offset(0, -4),
             ),
@@ -121,12 +119,13 @@ class AppShell extends StatelessWidget {
                           width: 42,
                           height: 42,
                           decoration: BoxDecoration(
-                            color: isDark ? AppColors.darkSurface : AppColors.white,
+                            color: p.panel,
                             shape: BoxShape.circle,
+                            border: Border.all(color: p.hairline, width: 1),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             CupertinoIcons.search,
-                            color: AppColors.black,
+                            color: p.text,
                             size: 20,
                           ),
                         ),
@@ -168,12 +167,12 @@ class AppShell extends StatelessWidget {
                           width: 42,
                           height: 42,
                           decoration: const BoxDecoration(
-                            color: AppColors.lime,
+                            color: AppColors.hotPink,
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
                             CupertinoIcons.hand_raised_fill,
-                            color: AppColors.black,
+                            color: AppColors.onPink,
                             size: 20,
                           ),
                         ),
@@ -414,7 +413,7 @@ class _FloatingBottomBar extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.16),
+                color: context.palette.shadow,
                 blurRadius: 20,
                 offset: const Offset(0, 4),
               ),
@@ -454,11 +453,12 @@ class _FloatingBottomBar extends StatelessWidget {
     final isDark = context.isDarkMode;
     final t = context.text;
     final activeColor = isDark ? AppColors.cream : AppColors.creamSurface;
-    final idleColor = isDark ? AppColors.darkTextTertiary : const Color(0x99FFFBF2);
+    const idleColor = AppColors.darkTextTertiary;
 
     return Expanded(
+      key: Key('nav_tab_${item.id}'),
       child: GestureDetector(
-        key: Key('nav_tab_${item.id}'),
+        key: item.tourKey,
         behavior: HitTestBehavior.opaque,
         onTap: () => onSelectTab(item.id),
         child: Column(
@@ -502,7 +502,7 @@ class _FloatingBottomBar extends StatelessWidget {
   }
 
   Widget _buildCenterPostButton(BuildContext context) {
-    final isDark = context.isDarkMode;
+    final p = context.palette;
     return GestureDetector(
       key: TourController.postKey,
       onTap: onPostTap,
@@ -510,19 +510,19 @@ class _FloatingBottomBar extends StatelessWidget {
         width: 46,
         height: 46,
         decoration: BoxDecoration(
-          color: isDark ? AppColors.creamSurface : AppColors.navyDeep,
+          color: AppColors.hotPink,
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.25),
+              color: p.shadow,
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
           ],
         ),
-        child: Icon(
+        child: const Icon(
           CupertinoIcons.plus,
-          color: isDark ? AppColors.navy : AppColors.cream,
+          color: AppColors.onPink,
           size: 22,
         ),
       ),

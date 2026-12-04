@@ -181,7 +181,6 @@ class _PostLostScreenState extends State<PostLostScreen> {
     final p = context.palette;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Report Lost Item', style: t.h3),
         backgroundColor: Colors.transparent,

@@ -46,7 +46,6 @@ class _SeeAllItemsScreenState extends State<SeeAllItemsScreen> {
         : widget.items.where((i) => i.category == _selectedCategory).toList();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(widget.title, style: t.h3),
         backgroundColor: Colors.transparent,

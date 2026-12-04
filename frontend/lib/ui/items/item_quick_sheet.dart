@@ -26,13 +26,13 @@ class ItemQuickSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    final isDark = context.isDarkMode;
+    final p = context.palette;
     final isFound = item.isFound;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.white,
+        color: p.panel,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
@@ -45,18 +45,21 @@ class ItemQuickSheet extends StatelessWidget {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkBorder : AppColors.border,
+                  color: p.hairline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: 18),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: isFound ? AppColors.lime : AppColors.black,
+                    color: isFound ? AppColors.hotPink : AppColors.navy,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -65,19 +68,13 @@ class ItemQuickSheet extends StatelessWidget {
                       fontFamily: AppText.monoFamily,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: isFound ? AppColors.black : AppColors.white,
+                      color: isFound ? AppColors.onPink : AppColors.creamSurface,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
                 Text(
                   item.category.toUpperCase(),
                   style: t.eyebrow,
-                ),
-                const Spacer(),
-                Text(
-                  'Case #${item.id.length > 4 ? item.id.substring(0, 4).toUpperCase() : item.id.toUpperCase()}',
-                  style: t.smallMono,
                 ),
               ],
             ),
@@ -86,7 +83,7 @@ class ItemQuickSheet extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                Icon(CupertinoIcons.location, size: 14, color: isDark ? AppColors.mutedLight : AppColors.muted),
+                Icon(CupertinoIcons.location, size: 14, color: p.textDim),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(

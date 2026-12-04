@@ -24,6 +24,7 @@ import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/date_grouped_list.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/section_panel.dart';
+import '../../core/widgets/staggered_reveal.dart';
 import '../../data/models/item_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/claims_provider.dart';
@@ -105,8 +106,8 @@ class _BrowseFeedScreenState extends State<BrowseFeedScreen> {
     final reunions = reviewsProv.reunions;
 
     return RefreshIndicator(
-      color: AppColors.black,
-      backgroundColor: isDark ? AppColors.darkSurface : AppColors.white,
+      color: p.invertedFill,
+      backgroundColor: p.panel,
       onRefresh: () async {
         HapticFeedback.lightImpact();
         await _reload();
@@ -116,69 +117,73 @@ class _BrowseFeedScreenState extends State<BrowseFeedScreen> {
         padding: const EdgeInsets.only(top: 8, bottom: 96),
         children: [
           // ── 1. GREETING & BELL HEADER ──────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Good morning, $userName',
-                        style: t.h2,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Welcome to UnLost Campus',
-                        style: t.smallMuted,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MyActivityScreen()),
-                    );
-                  },
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkSurface : AppColors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: p.hairline),
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
+          StaggeredReveal(
+            delay: const Duration(milliseconds: 40),
+            slideOffsetY: 10.0,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(CupertinoIcons.bell, size: 20, color: p.text),
-                        if (myItems.any((i) => i.isClaimPending || i.isHandoverPending))
-                          Positioned(
-                            top: 8,
-                            right: 9,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: AppColors.hotPink,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
+                        Text(
+                          'Good morning, $userName',
+                          style: t.h2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Welcome to UnLost Campus',
+                          style: t.smallMuted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
-                ),
-              ],
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const MyActivityScreen()),
+                      );
+                    },
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: p.panel,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.hairline),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Icon(CupertinoIcons.bell, size: 20, color: p.text),
+                          if (myItems.any((i) => i.isClaimPending || i.isHandoverPending))
+                            Positioned(
+                              top: 8,
+                              right: 9,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.hotPink,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 6),
@@ -291,8 +296,8 @@ class _BrowseFeedScreenState extends State<BrowseFeedScreen> {
                   title: 'I found something',
                   subtitle: 'Register found item with secure questions',
                   icon: CupertinoIcons.hand_raised_fill,
-                  iconBg: isDark ? AppColors.navyRaised : AppColors.creamRow,
-                  iconColor: AppColors.hotPink,
+                  iconBg: p.rowBg,
+                  iconColor: p.pinkText,
                   onTap: () {
                     HapticFeedback.lightImpact();
                     Navigator.push(
@@ -377,12 +382,12 @@ class _BrowseFeedScreenState extends State<BrowseFeedScreen> {
                       subtitle: r.comment.isNotEmpty ? r.comment : 'Safe handover completed',
                       icon: CupertinoIcons.checkmark_seal_fill,
                       iconBg: isDark ? AppColors.navyRaised : AppColors.creamRow,
-                      iconColor: AppColors.hotPink,
+                      iconColor: p.pinkText,
                       showChevron: false,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(CupertinoIcons.star_fill, size: 12, color: AppColors.hotPink),
+                          Icon(CupertinoIcons.star_fill, size: 12, color: p.pinkText),
                           const SizedBox(width: 4),
                           Text('${r.rating}', style: t.smallStrong),
                         ],
@@ -424,7 +429,7 @@ class _BrowseFeedScreenState extends State<BrowseFeedScreen> {
           boxShadow: [
             if (!isSelected)
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
+                color: p.shadow,
                 blurRadius: 4,
                 offset: const Offset(0, 2),
               ),

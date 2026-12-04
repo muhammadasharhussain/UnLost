@@ -1,6 +1,6 @@
-﻿// lib/ui/reviews/reviews_screen.dart
+// lib/ui/reviews/reviews_screen.dart
 //
-// REVIEWS SCREEN — ORDERED MOBILE SECTIONS:
+// REVIEWS SCREEN � ORDERED MOBILE SECTIONS:
 // 1. My Reputation: Rating summary and total count
 // 2. Reviews About Me: Handover reviews for current user
 // 3. Campus Reunions: Campus-wide completed handovers
@@ -65,7 +65,6 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     final t = context.text;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Community Reviews', style: t.h3),
         backgroundColor: Colors.transparent,
@@ -79,7 +78,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.only(top: 8, bottom: 24),
         children: [
-          // ── SECTION 1: REPUTATION SUMMARY ────────────────────────────
+          // -- SECTION 1: REPUTATION SUMMARY ----------------------------
           SectionPanel(
             title: 'My Reputation',
             subtitle: 'Average handover rating',
@@ -107,7 +106,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
             ),
           ),
 
-          // ── SECTION 2: REVIEWS ABOUT ME ──────────────────────────────
+          // -- SECTION 2: REVIEWS ABOUT ME ------------------------------
           SectionPanel(
             title: 'Reviews About Me',
             subtitle: 'Feedback from campus students',
@@ -132,7 +131,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
                   ),
           ),
 
-          // ── SECTION 3: CAMPUS REUNIONS ───────────────────────────────
+          // -- SECTION 3: CAMPUS REUNIONS -------------------------------
           if (campusReunions.isNotEmpty)
             SectionPanel(
               title: 'Recent Campus Reunions',

@@ -21,7 +21,6 @@ class AboutCreditsScreen extends StatelessWidget {
     final isDark = context.isDarkMode;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('About & Credits', style: t.h3),
         backgroundColor: Colors.transparent,

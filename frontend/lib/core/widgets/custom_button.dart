@@ -5,11 +5,13 @@ import '../theme/app_theme.dart';
 
 enum ButtonVariant { primary, secondary, outline, danger, destructive, glow, glowGlass }
 
-/// Clean fintech mobile button:
-/// Primary = Black pill with white text
-/// Secondary = Row surface with black text
-/// Outline = Transparent with hairline border
-/// Danger = Red error pill
+/// Accessible UnLost button using palette tokens only:
+/// - Primary: Navy pill with Cream text (light) / Cream pill with Navy text (dark)
+/// - Secondary: CreamRow with Navy text (light) / NavyElevated with Cream text + border (dark)
+/// - Outline: Transparent with >= 3:1 hairline border
+/// - Danger / Destructive: Deep Red (#B91C1C) with CreamSurface text (5.9:1)
+/// - Glow: HotPink with NavyDeep text (5.5:1)
+/// - Disabled: Palette disabledBg with disabledFg (>= 5.7:1)
 class CustomButton extends StatefulWidget {
   final String text;
   final VoidCallback? onPressed;
@@ -44,41 +46,49 @@ class _CustomButtonState extends State<CustomButton> {
     final p = context.palette;
     final t = context.text;
     final isDark = context.isDarkMode;
+    final isDisabled = widget.onPressed == null && !widget.isLoading;
 
     Color bg;
     Color fg;
     BorderSide borderSide = BorderSide.none;
 
-    switch (widget.variant) {
-      case ButtonVariant.primary:
-        bg = isDark ? AppColors.creamSurface : AppColors.navy;
-        fg = isDark ? AppColors.navy : AppColors.cream;
-        break;
-      case ButtonVariant.secondary:
-        bg = isDark ? AppColors.navyRaised : AppColors.creamRow;
-        fg = isDark ? AppColors.cream : AppColors.navy;
-        break;
-      case ButtonVariant.outline:
-        bg = Colors.transparent;
-        fg = p.text;
-        borderSide = BorderSide(color: p.hairline, width: 1.0);
-        break;
-      case ButtonVariant.danger:
-      case ButtonVariant.destructive:
-        bg = AppColors.error;
-        fg = AppColors.white;
-        break;
-      case ButtonVariant.glow:
-      case ButtonVariant.glowGlass:
-        bg = isDark ? AppColors.white : AppColors.black;
-        fg = isDark ? AppColors.black : AppColors.white;
-        break;
+    if (isDisabled) {
+      bg = p.disabledBg;
+      fg = p.disabledFg;
+      borderSide = BorderSide(color: p.hairline, width: 1.0);
+    } else {
+      switch (widget.variant) {
+        case ButtonVariant.primary:
+          bg = isDark ? AppColors.creamSurface : AppColors.navy;
+          fg = isDark ? AppColors.navy : AppColors.cream;
+          break;
+        case ButtonVariant.secondary:
+          bg = p.secondaryBtnBg;
+          fg = p.secondaryBtnFg;
+          borderSide = BorderSide(color: p.secondaryBtnBorder, width: 1.2);
+          break;
+        case ButtonVariant.outline:
+          bg = Colors.transparent;
+          fg = p.text;
+          borderSide = BorderSide(color: p.hairline, width: 1.2);
+          break;
+        case ButtonVariant.danger:
+        case ButtonVariant.destructive:
+          bg = AppColors.error;
+          fg = AppColors.creamSurface;
+          break;
+        case ButtonVariant.glow:
+        case ButtonVariant.glowGlass:
+          bg = AppColors.hotPink;
+          fg = AppColors.onPink;
+          break;
+      }
     }
 
     final effectiveWidth = widget.fullWidth ? double.infinity : widget.width;
 
     return AnimatedScale(
-      scale: _pressed ? 0.98 : 1.0,
+      scale: (_pressed && !isDisabled) ? 0.98 : 1.0,
       duration: const Duration(milliseconds: 120),
       curve: Curves.easeOutCubic,
       child: SizedBox(
@@ -88,7 +98,7 @@ class _CustomButtonState extends State<CustomButton> {
           color: bg,
           borderRadius: BorderRadius.circular(widget.height / 2),
           child: InkWell(
-            onTap: widget.isLoading ? null : widget.onPressed,
+            onTap: (widget.isLoading || isDisabled) ? null : widget.onPressed,
             onHighlightChanged: (h) => setState(() => _pressed = h),
             borderRadius: BorderRadius.circular(widget.height / 2),
             child: Container(

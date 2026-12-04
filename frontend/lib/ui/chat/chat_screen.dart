@@ -77,7 +77,6 @@ class _ChatScreenState extends State<ChatScreen> {
     final t = context.text;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(widget.recipientName, style: t.h3),
         backgroundColor: Colors.transparent,

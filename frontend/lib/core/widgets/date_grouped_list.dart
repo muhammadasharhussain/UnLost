@@ -25,7 +25,6 @@ class DateGroupedSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    final isDark = context.isDarkMode;
     final dateStr = DateFormat('MMMM d, yyyy').format(date);
 
     return Column(
@@ -40,7 +39,7 @@ class DateGroupedSection extends StatelessWidget {
               Text(
                 dateStr,
                 style: t.smallStrong.copyWith(
-                  color: isDark ? AppColors.white : AppColors.black,
+                  color: context.palette.text,
                 ),
               ),
               if (statusSummary != null)
@@ -71,14 +70,14 @@ class DateGroupedSection extends StatelessWidget {
       title: item.title,
       subtitle: '$timeStr • ${item.area}',
       icon: isFound ? Icons.check_circle_outline : Icons.search,
-      iconColor: isFound ? AppColors.black : AppColors.white,
-      iconBg: isFound ? AppColors.lime : AppColors.black,
+      iconColor: isFound ? AppColors.onPink : AppColors.creamSurface,
+      iconBg: isFound ? AppColors.hotPink : AppColors.navy,
       onTap: () => onItemTap?.call(item),
       showChevron: false,
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isFound ? AppColors.lime : AppColors.black,
+          color: isFound ? AppColors.hotPink : AppColors.navy,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
@@ -87,7 +86,7 @@ class DateGroupedSection extends StatelessWidget {
             fontFamily: AppText.monoFamily,
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            color: isFound ? AppColors.black : AppColors.white,
+            color: isFound ? AppColors.onPink : AppColors.creamSurface,
           ),
         ),
       ),

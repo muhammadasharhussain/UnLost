@@ -111,7 +111,7 @@ class _SectionPanelState extends State<SectionPanel>
         border: Border.all(color: borderColor, width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.25) : p.shadow,
+            color: p.shadow,
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -158,8 +158,6 @@ class _SectionPanelState extends State<SectionPanel>
                         Text(
                           widget.subtitle!,
                           style: t.smallMuted,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ],
@@ -175,7 +173,7 @@ class _SectionPanelState extends State<SectionPanel>
                     child: Text(
                       widget.actionLabel!,
                       style: t.smallStrong.copyWith(
-                        color: isDark ? AppColors.white : AppColors.black,
+                        color: p.text,
                       ),
                     ),
                   ),

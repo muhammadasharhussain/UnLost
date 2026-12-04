@@ -21,7 +21,6 @@ class FaqsScreen extends StatelessWidget {
     final p = context.palette;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('FAQs', style: t.h3),
         backgroundColor: Colors.transparent,

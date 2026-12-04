@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../constants/categories.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import '../utils/status_labels.dart';
 import '../../data/models/item_model.dart';
 import '../case_progress_logic.dart';
 import 'case_progress.dart';
@@ -52,19 +53,16 @@ class _CaseCardState extends State<CaseCard> {
     final isDark = context.isDarkMode;
     final isFound = widget.item.isFound;
 
-    // Found cards = cream-surface with a navy outline
-    // Lost cards = navy with cream text
+    // Found cards = cream-surface with a navy outline (light) / navyRaised with border (dark)
+    // Lost cards = navy with cream text (light) / navyRaised with cream text (dark)
+    final onDarkCard = !isFound || isDark;
     final cardBg = isFound
         ? (isDark ? AppColors.navyRaised : AppColors.creamSurface)
         : (isDark ? AppColors.navyRaised : AppColors.navy);
-    final primaryTextColor = isFound
-        ? (isDark ? AppColors.cream : AppColors.navy)
-        : AppColors.cream;
-    final mutedTextColor = isFound
-        ? (isDark ? AppColors.mutedLight : AppColors.muted)
-        : AppColors.mutedLight;
+    final primaryTextColor = onDarkCard ? AppColors.cream : AppColors.navy;
+    final mutedTextColor = onDarkCard ? AppColors.mutedLight : AppColors.muted;
 
-    final caseNumber = 'Case #${widget.item.id.length > 4 ? widget.item.id.substring(0, 4).toUpperCase() : widget.item.id.toUpperCase()}';
+    final caseNumber = caseNumberLabel(widget.item);
 
     final progress = progressFor(
       item: widget.item,
@@ -89,7 +87,7 @@ class _CaseCardState extends State<CaseCard> {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+              color: context.palette.shadow,
               blurRadius: 16,
               offset: const Offset(0, 4),
             ),
@@ -114,9 +112,9 @@ class _CaseCardState extends State<CaseCard> {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: isFound
-                              ? Colors.black.withValues(alpha: 0.1)
-                              : Colors.white.withValues(alpha: 0.15),
+                          color: onDarkCard
+                              ? AppColors.cream.withValues(alpha: 0.14)
+                              : AppColors.navy.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -130,7 +128,7 @@ class _CaseCardState extends State<CaseCard> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: isFound
-                              ? AppColors.navy
+                              ? (isDark ? AppColors.creamSurface : AppColors.navy)
                               : AppColors.hotPink,
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -141,25 +139,29 @@ class _CaseCardState extends State<CaseCard> {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.6,
-                            color: isFound ? AppColors.creamSurface : AppColors.onPink,
+                            color: isFound
+                                ? (isDark ? AppColors.navy : AppColors.creamSurface)
+                                : AppColors.onPink,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          caseNumber,
-                          textAlign: TextAlign.end,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppText.monoFamily,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: mutedTextColor,
+                      if (caseNumber != null) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            caseNumber,
+                            textAlign: TextAlign.end,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: AppText.monoFamily,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                              color: mutedTextColor,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -205,6 +207,7 @@ class _CaseCardState extends State<CaseCard> {
                     progress: progress,
                     item: widget.item,
                     compact: true,
+                    onDarkSurface: onDarkCard,
                   ),
 
                   const SizedBox(height: 10),
@@ -215,13 +218,12 @@ class _CaseCardState extends State<CaseCard> {
                     children: [
                       Expanded(
                         child: Text(
-                          widget.item.status.replaceAll('_', ' ').toUpperCase(),
-                          overflow: TextOverflow.ellipsis,
+                          friendlyStatusLabel(widget.item.status),
                           style: TextStyle(
                             fontFamily: AppText.monoFamily,
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
+                            letterSpacing: 0.4,
                             color: mutedTextColor,
                           ),
                         ),
@@ -230,7 +232,7 @@ class _CaseCardState extends State<CaseCard> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                         decoration: BoxDecoration(
-                          color: isFound ? AppColors.navy : AppColors.creamSurface,
+                          color: onDarkCard ? AppColors.creamSurface : AppColors.navy,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
@@ -239,7 +241,7 @@ class _CaseCardState extends State<CaseCard> {
                             fontFamily: AppText.bodyFamily,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: isFound ? AppColors.creamSurface : AppColors.navy,
+                            color: onDarkCard ? AppColors.navy : AppColors.creamSurface,
                           ),
                         ),
                       ),

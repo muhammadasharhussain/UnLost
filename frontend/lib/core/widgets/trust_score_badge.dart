@@ -31,7 +31,9 @@ class TrustScoreBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.text;
-    final color = AppColors.readable(baseColor, Theme.of(context).brightness);
+    final brightness = Theme.of(context).brightness;
+    final color = AppColors.readable(baseColor, brightness);
+    final bgColor = AppColors.chipBg(baseColor, brightness);
 
     if (!showProgress) {
       return Container(
@@ -40,9 +42,9 @@ class TrustScoreBadge extends StatelessWidget {
           vertical: 6,
         ),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
+          color: bgColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.30), width: 1),
+          border: Border.all(color: color, width: 1),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

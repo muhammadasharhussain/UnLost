@@ -192,7 +192,6 @@ class _PostFoundScreenState extends State<PostFoundScreen> {
     final q2 = config.questions.length > 1 ? config.questions[1] : 'Serial number / brand';
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text('Report Found Item', style: t.h3),
         backgroundColor: Colors.transparent,
